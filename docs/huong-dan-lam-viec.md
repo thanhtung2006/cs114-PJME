@@ -1,6 +1,6 @@
 # Hướng dẫn làm việc cho thành viên mới
 
-> Cập nhật: 30/11/2026, theo docs bản 12. Trước mắt dành cho **Hồng Bảo** (model C, LSTM).
+> Cập nhật: 30/11/2026, theo docs bản 13. Trước mắt dành cho **Hồng Bảo** (model C, LSTM).
 >
 > File này chỉ tóm tắt. **Nguồn sự thật là [ke-hoach-thuc-nghiem.md](ke-hoach-thuc-nghiem.md)**, trong file này gọi là **KH** (ví dụ "KH 4.2" là mục 4.2). Nếu hai file khác nhau thì làm theo KH và báo lại.
 
@@ -114,7 +114,7 @@ Luôn lấy giá trị từ `config/settings.py` (`cfg`), **không gõ lại tro
 | File sạch | `datetime` (nhãn **đã trừ 1 giờ**), `PJME_MW`, `imputed` (0 = gốc, 1 = nội suy, 2 = gộp trung bình). **`imputed` KHÔNG phải feature** | `cfg.CLEAN_CSV`, KH 4.1 |
 | Ngày lễ | `is_holiday = 1` nếu là ngày lễ thật **hoặc** ngày nghỉ bù | `make_calendar_features`, KH 4.3 |
 | Cột lịch cho LSTM | `hour_sin`, `hour_cos`, `dow_sin`, `dow_cos`, `doy_sin`, `doy_cos`, `is_weekend`, `is_holiday` | `cfg.LSTM_CAL_COLS`, KH 4.3 |
-| Cột ngày đặc biệt | **Sắp có, CHƯA CÀI ĐẶT:** 6 cột chung, C được quyền dùng (xem mục 5) | KH 4.3 |
+| Cột ngày đặc biệt | `is_prev_holiday`, `is_after_thanksgiving`, `is_dec24`, `is_dec26_31`, `is_major_holiday`, `n_holidays_prev7`. C **được quyền** thêm vào `X_day` (xem mục 5) | `cfg.CAL_FLAG_COLS`, KH 4.3 |
 | Ngân sách | **20 cấu hình cho mỗi model** (xem mục 5) | KH 4.5 |
 | Lookback / horizon | 168 giờ (kết thúc lúc 23:00 ngày D−1) / 24 giờ của ngày D | `cfg.LOOKBACK`, `cfg.HORIZON`, KH 4.3 |
 | Seed | Khi tune: 42 · Cấu hình cuối của LSTM: 42, 43, 44 | `cfg.SEED`, `cfg.FINAL_SEEDS`, KH 4.5 |
@@ -124,7 +124,7 @@ Luôn lấy giá trị từ `config/settings.py` (`cfg`), **không gõ lại tro
 | Hàm | Dùng để |
 |---|---|
 | `preprocess.load_clean()` | Đọc và kiểm tra file sạch |
-| `calendar_features.make_calendar_features(index)` | Tạo 12 cột lịch từ nhãn đã trừ 1 giờ |
+| `calendar_features.make_calendar_features(index)` | Tạo 18 cột lịch từ nhãn đã trừ 1 giờ. **Luôn chọn cột theo tên, không lấy toàn bộ cột** |
 | `make_samples.get_target_days(clean)` | Lấy ngày D của từng tập (`.days["train"]`…) và bảng ngày bị loại (`.excluded`) |
 | `make_samples.make_windows(clean, days)` | Cắt `X_raw` (N, 168) và `y` (N, 24), đơn vị MW **chưa scale**, kèm `input_index` và `target_index` |
 | `make_samples.to_predictions(target_index, y_pred, clean)` | Đổi dự báo (N, 24) **ở MW** thành bảng `datetime, y_true, y_pred` |
@@ -171,7 +171,9 @@ def unscale(scaled):
 #    Cách chia cột dưới đây chỉ là ví dụ theo thiết kế ban đầu ở KH 5C, Bảo tự quyết định.
 SEQ_COLS = ["hour_sin", "hour_cos", "dow_sin", "dow_cos", "is_weekend", "is_holiday"]
 DAY_COLS = ["dow_sin", "dow_cos", "doy_sin", "doy_cos", "is_weekend", "is_holiday"]
-assert set(SEQ_COLS) | set(DAY_COLS) <= set(cfg.LSTM_CAL_COLS)
+# Nếu dùng cột ngày đặc biệt thì chỉ thêm vào DAY_COLS, ví dụ: DAY_COLS += cfg.CAL_FLAG_COLS
+assert set(SEQ_COLS) <= set(cfg.LSTM_CAL_COLS)
+assert set(DAY_COLS) <= set(cfg.LSTM_CAL_COLS + cfg.CAL_FLAG_COLS)
 features = make_calendar_features(clean.index)
 
 
@@ -184,7 +186,8 @@ def make_inputs(windows):
 
 
 # 4. Model (Bảo tự viết): train trên train, early stopping theo loss trên val
-config = {"units": 64, "loss": "mae"}  # mọi tham số đã tune, kể cả loss; không gồm seed
+# Mọi tham số đã tune, kể cả loss và bộ cột lịch; không gồm seed
+config = {"units": 64, "loss": "mae", "seq_cols": SEQ_COLS, "day_cols": DAY_COLS}
 model, train_seconds = train_lstm(
     make_inputs(train), scale(train.y), make_inputs(val), scale(val.y), config, seed=cfg.SEED
 )
@@ -211,11 +214,12 @@ save_predictions(pred, "lstm", "val", clean, seed=cfg.SEED)  # predictions/lstm_
 - **Scaler:** dùng `StandardScaler`, **chỉ cho cột tải**. Fit trên mọi giờ đến hết 31/12/2015 23:00, **trừ 120 giờ Sandy**. Các giờ từ 03/11 đến 09/11/2012 vẫn được dùng để fit.
 - **Scale `y` (đã chốt):** `y` dùng cùng scaler với cột tải trong `X_seq`. Dự báo phải được inverse-transform về MW **trước khi tạo file dự báo và tính metric**.
 - **Cột lịch:** Bảo quyết định cách chia 8 cột của `cfg.LSTM_CAL_COLS` vào `X_seq` và `X_day`. **Chỉ được chọn cột, không được biến đổi.**
-- **6 cột ngày đặc biệt (sắp có, CHƯA CÀI ĐẶT):** hôm qua là lễ, sau Lễ Tạ ơn, 24/12, 26–31/12, lễ lớn (Năm mới, Tạ ơn, Giáng sinh), số ngày lễ trong D−1…D−7. Định nghĩa ở KH 4.3. "Hôm qua là lễ" là `is_holiday` của D−1, bật bất kể D có là lễ hay không.
-  - Thanh Tùng sẽ thêm các cột này vào `calendar_features` sau khi gộp nhánh `eda`, rồi báo Bảo. **Trước đó, không dùng và không tự tạo cột tương tự.**
-  - Khi đã có, Bảo **được quyền** thêm các cột này vào `X_day`, không bắt buộc. Mỗi bộ cột khác nhau tính là một cấu hình. Không có cờ nào cần lịch của ngày D+1.
-  - Cột số ngày lễ không phải cờ 0/1 (giá trị 0–2 trong train và val). Đã chốt: **giữ số nguyên, không scale**.
-- **Nhóm metric mới (sắp có, CHƯA CÀI ĐẶT):** `evaluate` sẽ có thêm nhóm ngày đặc biệt, gồm các ngày là lễ hoặc có ít nhất 1 trong 5 cờ bật (không tính cột số ngày lễ). A dùng nhóm này trong luật giữ nhóm cờ. C vẫn chọn cấu hình theo `overall` MAPE (KH 4.4, 4.5).
+- **6 cột ngày đặc biệt** (`cfg.CAL_FLAG_COLS`, định nghĩa ở KH 4.3). Bảo **được quyền** dùng, không bắt buộc:
+  - **Chỉ thêm vào `X_day`, không thêm vào `X_seq`.** Chọn cột theo tên, không tự tạo cột tương tự. Mỗi bộ cột khác nhau tính là một cấu hình.
+  - Các cột chỉ cần lịch của ngày D và các ngày trước đó. `is_prev_holiday` là `is_holiday` của D−1, bật bất kể D có là lễ hay không. `is_major_holiday` chỉ tính ngày lễ thật của Năm mới, Tạ ơn và Giáng sinh, không tính nghỉ bù.
+  - `n_holidays_prev7` không phải cờ 0/1 (giá trị 0–2 trong train và val). **Giữ số nguyên, không scale.**
+  - **Để có các cột này:** sau khi nhánh `calendar-flags` được gộp, gộp `main` mới nhất vào nhánh `lstm`. Nếu dùng cách A trên Kaggle thì upload phiên bản mới và cập nhật `PJME_GIT_COMMIT`.
+- **Nhóm metric ngày đặc biệt:** `evaluate` trả về thêm dòng `special_days` / `holiday_or_flag`, gồm các ngày là lễ hoặc có ít nhất 1 trong 5 cờ bật (không tính `n_holidays_prev7`). Val có 26 ngày. A dùng nhóm này trong luật giữ nhóm cờ. C vẫn chọn cấu hình theo `overall` MAPE (KH 4.4, 4.5).
 - **B dùng cột lịch theo C:** model B (XGBoost-raw) dùng các cột dạng thô tương ứng với cột lịch của cấu hình LSTM cuối (ví dụ `doy_sin/cos` → `dayofyear`), kể cả các cột ngày đặc biệt nếu C dùng. B chỉ tune sau khi C đã chốt. Khi chốt, **gửi Thanh Tùng danh sách cột lịch đã dùng** trong `X_seq` và `X_day` (KH 5B).
 - **Loss:** chọn MSE hoặc MAE khi tune trên val, và ghi rõ lựa chọn cuối.
 - **Chọn cấu hình:** theo `overall` MAPE trên val. **Early stopping** dùng loss của model trên val. **Không retrain** trên train+val.
@@ -259,5 +263,5 @@ save_predictions(pred, "lstm", "val", clean, seed=cfg.SEED)  # predictions/lstm_
 ## 8. Việc đang chờ Bảo
 
 - [ ] Chạy các lệnh kiểm tra môi trường Kaggle ở mục 2 và gửi kết quả (KH 9).
-- [ ] Xem định nghĩa 6 cột ngày đặc biệt (KH 4.3). Nếu thấy chỗ nào không phù hợp với LSTM thì báo Thanh Tùng trước khi cài đặt.
+- [ ] Xem định nghĩa 6 cột ngày đặc biệt (KH 4.3) và lấy code mới (mục 5). Nếu thấy chỗ nào không phù hợp với LSTM thì báo Thanh Tùng.
 - [ ] Sửa notebook LSTM cũ (`LSTM_PJME_dayahead.ipynb`) theo code chung, rồi lưu thành `notebooks/lstm_*.ipynb`. Những chỗ chưa khớp được liệt kê ở KH 10. **Không** dùng MAPE 4,97% cũ để so sánh.

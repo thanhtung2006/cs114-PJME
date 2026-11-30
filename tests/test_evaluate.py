@@ -250,6 +250,67 @@ def test_holidays_include_actual_and_observed_days():
     assert normal["mape"] == 0
 
 
+# -------------------------------------------------------------- Ngày đặc biệt
+SPECIAL_DAYS_2016 = [
+    "01-01", "01-02", "01-18", "01-19", "02-15", "02-16", "05-30", "05-31", "07-04", "07-05",
+    "09-05", "09-06", "10-10", "10-11", "11-11", "11-12", "11-24", "11-25", "12-24", "12-25",
+    "12-26", "12-27", "12-28", "12-29", "12-30", "12-31",
+]
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "special"),
+    [
+        ("2016-07-02", "2016-07-10", ["07-04", "07-05"]),   # 06–10/07 chỉ có n_holidays_prev7 = 1
+        ("2016-11-23", "2016-11-27", ["11-24", "11-25"]),   # Lễ Tạ ơn và ngày sau
+        ("2019-12-22", "2019-12-24", ["12-24"]),            # chỉ có is_dec24
+        ("2019-12-29", "2019-12-31", ["12-29", "12-30", "12-31"]),   # chỉ có is_dec26_31
+    ],
+)
+def test_special_days_are_holidays_or_flagged_days(start, end, special):
+    clean, config, pred = toy(start, end)
+    is_special = pred["datetime"].dt.strftime("%m-%d").isin(special)
+    pred["y_pred"] += np.where(is_special, 4_000, 1_000)
+    row = pick(ev.evaluate(pred, "val", clean, config), "special_days", "holiday_or_flag")
+    assert (row["n_days"], row["n_hours"]) == (len(special), 24 * len(special))
+    assert (row["mape"], row["mae"], row["rmse"]) == pytest.approx((20.0, 4_000, 4_000))
+
+
+def test_holiday_count_alone_is_not_a_special_day():
+    """06–10/07/2016 đều có n_holidays_prev7 = 1 nhưng không là lễ và không có cờ nào bật."""
+    clean, config, pred = toy("2016-07-06", "2016-07-10")
+    metrics = ev.evaluate(pred, "val", clean, config)
+    assert "special_days" not in set(metrics["group"])
+
+
+def test_special_days_metrics_and_imputed_hours():
+    """Ngày 04/07 sai 2.000 MW, ngày 05/07 sai 6.000 MW; giờ imputed không được tính."""
+    clean, config, pred = toy("2016-07-03", "2016-07-06")
+    day = pred["datetime"].dt.strftime("%m-%d")
+    pred["y_pred"] += day.map({"07-03": 0, "07-04": 2_000, "07-05": 6_000, "07-06": 0})
+    before = ev.evaluate(pred, "val", clean, config)
+    row = pick(before, "special_days")
+    assert (row["n_days"], row["n_hours"]) == (2, 48)
+    assert row["mape"] == pytest.approx((10 + 30) / 2)
+    assert row["mae"] == pytest.approx(4_000)
+    assert row["rmse"] == pytest.approx(np.sqrt((2_000**2 + 6_000**2) / 2))
+
+    clean.loc["2016-07-05 00:00":"2016-07-05 11:00", "imputed"] = 1
+    row = pick(ev.evaluate(pred, "val", clean, config), "special_days")
+    assert row["n_hours"] == 36
+    assert row["mae"] == pytest.approx((24 * 2_000 + 12 * 6_000) / 36)
+
+
+def test_special_days_on_real_val(clean, val_pred):
+    """Chỉ dự báo sai ở 26 ngày trong danh sách, nên danh sách phải khớp đúng từng ngày."""
+    pred = val_pred.copy()
+    is_special = pred["datetime"].dt.strftime("%m-%d").isin(SPECIAL_DAYS_2016)
+    pred.loc[is_special, "y_pred"] *= 1.1
+    row = pick(ev.evaluate(pred, "val", clean), "special_days", "holiday_or_flag")
+    assert (row["n_days"], row["n_hours"]) == (26, 624) == (len(SPECIAL_DAYS_2016), is_special.sum())
+    assert row["mape"] == pytest.approx(10.0)
+
+
 # --------------------------------------------------------------- Ngày cao điểm
 def peak_setup(n_days, peaks):
     """Tập giả từ 01/03/2021; `peaks` là {ngày thứ mấy (từ 0): tải lúc 12:00}."""
@@ -311,6 +372,8 @@ def test_groups_on_real_val(clean, val_pred):
     assert pick(metrics, "day_type", "holiday")["n_days"] == 11
     assert pick(metrics, "day_type", "normal")["n_days"] == 355
     assert pick(metrics, "peak_days")["n_days"] == 19
+    assert pick(metrics, "special_days")["n_days"] == 26
+    assert len(metrics) == 33                                       # 32 dòng cũ và special_days
     for group, n_rows in {"hour": 24, "season": 4, "day_type": 2}.items():
         rows = metrics[metrics["group"] == group]
         assert len(rows) == n_rows
