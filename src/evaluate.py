@@ -195,7 +195,9 @@ def _compute_metrics(
     if scored.empty or (scored["y_true"] <= 0).any():
         raise ValueError("Không có giờ nào để tính metric, hoặc có y_true <= 0.")
     index, day = scored.index, scored.index.normalize()
-    is_holiday = make_calendar_features(index)["is_holiday"].to_numpy() == 1
+    calendar = make_calendar_features(index)
+    is_holiday = calendar["is_holiday"].to_numpy() == 1
+    is_special = (calendar[cfg.SPECIAL_DAY_COLS] == 1).any(axis=1).to_numpy()
 
     # Ngày cao điểm: nếu đỉnh bằng nhau thì chọn ngày sớm hơn (keep="first")
     n_peak = math.ceil(cfg.PEAK_DAY_FRACTION * n_days)
@@ -208,6 +210,7 @@ def _compute_metrics(
     groups += [("hour", str(hour), index.hour == hour) for hour in range(cfg.HORIZON)]
     groups += [("season", name, index.month.isin(months)) for name, months in cfg.SEASONS.items()]
     groups += [("day_type", "holiday", is_holiday), ("day_type", "normal", ~is_holiday)]
+    groups.append(("special_days", "holiday_or_flag", is_special))
     groups.append(("peak_days", f"top_{cfg.PEAK_DAY_FRACTION * 100:g}pct", day.isin(peak_days)))
 
     rows = [_metric_row(group, value, scored[mask]) for group, value, mask in groups if mask.any()]

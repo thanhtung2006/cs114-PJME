@@ -53,6 +53,20 @@ def test_feature_columns():
     assert cfg.PERIODS == {"hour": 24, "dow": 7, "doy": 365.25}
 
 
+def test_flag_columns():
+    assert cfg.CAL_FLAG_COLS == [
+        "is_prev_holiday", "is_after_thanksgiving", "is_dec24", "is_dec26_31",
+        "is_major_holiday", "n_holidays_prev7",
+    ]
+    assert cfg.CAL_ALL_COLS[-6:] == cfg.CAL_FLAG_COLS and len(cfg.CAL_ALL_COLS) == 18
+    assert cfg.HOLIDAY_LOOKBACK_DAYS == 7
+    # Nhóm ngày đặc biệt: ngày lễ và 5 cờ, không có cột số ngày lễ
+    assert cfg.SPECIAL_DAY_COLS == [
+        "is_holiday", "is_prev_holiday", "is_after_thanksgiving", "is_dec24", "is_dec26_31",
+        "is_major_holiday",
+    ]
+
+
 def test_config_columns_match_calendar_features():
     columns = list(make_calendar_features(pd.DatetimeIndex(["2016-01-01"])).columns)
     assert columns == cfg.CAL_ALL_COLS

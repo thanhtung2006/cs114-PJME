@@ -78,8 +78,8 @@ PJME/
 4. `notebooks/01_eda.ipynb`: khám phá dữ liệu train để tìm **feature ứng viên** kèm bằng chứng, và chuẩn bị hình cho báo cáo. Notebook không chốt feature; val chỉ dùng để kiểm tra ngoại suy; không dùng test. Bước này có thể làm song song với model.
 5. Code chung đợt 3: thêm 6 cột ngày đặc biệt vào `calendar_features` và nhóm metric ngày đặc biệt vào `evaluate`.
 6. Làm model, A và C có thể làm song song, mỗi model có ngân sách 20 cấu hình:
-   - **A (XGBoost, Thanh Tùng):** chốt feature bằng ablation cộng dồn trên val, theo thứ tự ở mục 4.5 của docs. Bước thử nhóm 6 cột cần có code chung đợt 3.
-   - **C (LSTM, Hồng Bảo):** được quyền dùng thêm 6 cột ngày đặc biệt sau khi có code chung đợt 3.
+   - **A (XGBoost, Thanh Tùng):** chốt feature bằng ablation cộng dồn trên val, theo thứ tự và luật ở mục 4.5 của docs.
+   - **C (LSTM, Hồng Bảo):** được quyền dùng thêm 6 cột ngày đặc biệt.
    - **B (XGBoost-raw, Thanh Tùng):** chỉ tune sau khi chốt C, vì B dùng các cột lịch theo C.
 7. Chốt cả A, B, C, rồi mới đánh giá trên test (mục 4.5 của docs).
 8. Tổng hợp kết quả từ các file `results/<model>.csv` và viết báo cáo.
@@ -100,6 +100,7 @@ PJME/
 - Đã xong bước 2: `config`, `preprocess`, `calendar_features`, test và requirements (phiên bản tạm thời, sẽ chốt theo Kaggle).
 - Đã xong code bước 3: `make_samples`, `evaluate`, seasonal naive và test. Chưa tính metric trên test.
 - Đã xong bước 4: `notebooks/01_eda.ipynb` và 13 hình `results/figures/01_*.png`, trong đó 6 hình được chọn cho phần Dataset của báo cáo.
-- Chưa có code model. Chưa có 6 cột ngày đặc biệt và nhóm metric ngày đặc biệt.
-- Việc tiếp theo: bước 5 (code chung đợt 3), và làm model A, C.
+- Đã xong code bước 5: 6 cột ngày đặc biệt trong `calendar_features`, nhóm metric `special_days` trong `evaluate` và test.
+- Chưa có code model.
+- Việc tiếp theo: làm model A và C.
 - Chi tiết xem mục 9 và 10 của `docs/ke-hoach-thuc-nghiem.md`.

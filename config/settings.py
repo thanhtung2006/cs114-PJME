@@ -120,10 +120,22 @@ FINAL_SEEDS = (42, 43, 44)                 # cấu hình cuối của LSTM
 # ----------------------------------------------------------- Cột lịch (4.3)
 CAL_RAW_COLS = ["hour", "dayofweek", "month", "dayofyear", "is_weekend", "is_holiday"]
 CAL_CYCLIC_COLS = ["hour_sin", "hour_cos", "dow_sin", "dow_cos", "doy_sin", "doy_cos"]
-CAL_ALL_COLS = CAL_RAW_COLS + CAL_CYCLIC_COLS
+# Cột ngày đặc biệt: chỉ cần lịch của ngày D và các ngày trước đó. Model chọn theo tên nếu dùng.
+HOLIDAY_COUNT_COL = "n_holidays_prev7"     # số nguyên, không scale
+CAL_FLAG_COLS = [
+    "is_prev_holiday", "is_after_thanksgiving", "is_dec24", "is_dec26_31", "is_major_holiday",
+    HOLIDAY_COUNT_COL,
+]
+CAL_ALL_COLS = CAL_RAW_COLS + CAL_CYCLIC_COLS + CAL_FLAG_COLS
 XGB_CAL_COLS = list(CAL_RAW_COLS)          # model A và B: dạng thô
 LSTM_CAL_COLS = CAL_CYCLIC_COLS + ["is_weekend", "is_holiday"]
 PERIODS = {"hour": 24, "dow": 7, "doy": 365.25}
+
+HOLIDAY_LOOKBACK_DAYS = LOOKBACK // HORIZON   # số ngày trước D được đếm ngày lễ
+THANKSGIVING = "Thanksgiving Day"          # tên lễ trong USFederalHolidayCalendar
+MAJOR_HOLIDAYS = ("New Year's Day", THANKSGIVING, "Christmas Day")   # chỉ tính ngày lễ thật
+DEC24 = (12, 24)                           # (tháng, ngày)
+DEC26_31 = tuple((12, day) for day in range(26, 32))
 
 # ------------------------------------------------ Dự báo và đánh giá (4.4)
 MODEL_NAMES = ("naive", "xgb", "xgb-raw", "lstm")   # baseline, A, B, C
@@ -138,6 +150,8 @@ SEASONS = {                                # gom theo tháng, không theo năm
     "SON": (9, 10, 11),
 }
 PEAK_DAY_FRACTION = 0.05                   # số ngày cao điểm = ceil(tỷ lệ x số ngày)
+# Ngày thuộc nhóm "special_days" nếu ít nhất một cột bằng 1; không dùng cột số ngày lễ
+SPECIAL_DAY_COLS = ["is_holiday"] + [col for col in CAL_FLAG_COLS if col != HOLIDAY_COUNT_COL]
 
 # ------------------------------------------------ Kết quả và chặn test (4.5)
 RESULT_COLS = [
