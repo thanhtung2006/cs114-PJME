@@ -1,6 +1,6 @@
 # Hướng dẫn làm việc cho thành viên mới
 
-> Cập nhật: 30/11/2026, theo docs bản 10. Trước mắt dành cho **Hồng Bảo** (model C, LSTM).
+> Cập nhật: 30/11/2026, theo docs bản 12. Trước mắt dành cho **Hồng Bảo** (model C, LSTM).
 >
 > File này chỉ tóm tắt. **Nguồn sự thật là [ke-hoach-thuc-nghiem.md](ke-hoach-thuc-nghiem.md)**, trong file này gọi là **KH** (ví dụ "KH 4.2" là mục 4.2). Nếu hai file khác nhau thì làm theo KH và báo lại.
 
@@ -114,6 +114,8 @@ Luôn lấy giá trị từ `config/settings.py` (`cfg`), **không gõ lại tro
 | File sạch | `datetime` (nhãn **đã trừ 1 giờ**), `PJME_MW`, `imputed` (0 = gốc, 1 = nội suy, 2 = gộp trung bình). **`imputed` KHÔNG phải feature** | `cfg.CLEAN_CSV`, KH 4.1 |
 | Ngày lễ | `is_holiday = 1` nếu là ngày lễ thật **hoặc** ngày nghỉ bù | `make_calendar_features`, KH 4.3 |
 | Cột lịch cho LSTM | `hour_sin`, `hour_cos`, `dow_sin`, `dow_cos`, `doy_sin`, `doy_cos`, `is_weekend`, `is_holiday` | `cfg.LSTM_CAL_COLS`, KH 4.3 |
+| Cột ngày đặc biệt | **Sắp có, CHƯA CÀI ĐẶT:** 6 cột chung, C được quyền dùng (xem mục 5) | KH 4.3 |
+| Ngân sách | **20 cấu hình cho mỗi model** (xem mục 5) | KH 4.5 |
 | Lookback / horizon | 168 giờ (kết thúc lúc 23:00 ngày D−1) / 24 giờ của ngày D | `cfg.LOOKBACK`, `cfg.HORIZON`, KH 4.3 |
 | Seed | Khi tune: 42 · Cấu hình cuối của LSTM: 42, 43, 44 | `cfg.SEED`, `cfg.FINAL_SEEDS`, KH 4.5 |
 
@@ -196,7 +198,7 @@ print(val_metrics[val_metrics["group"] == "overall"])  # chọn cấu hình theo
 # 6. Ghi kết quả
 log_result(
     "lstm", config, val_metrics, loss=config["loss"], seed=cfg.SEED,
-    n_configs=1,  # số cấu hình đã thử tính đến lúc này
+    n_configs=1,  # số cấu hình đã thử tính đến lúc này (ngân sách: 20)
     train_seconds=train_seconds, hardware="Kaggle GPU",
 )
 
@@ -209,18 +211,26 @@ save_predictions(pred, "lstm", "val", clean, seed=cfg.SEED)  # predictions/lstm_
 - **Scaler:** dùng `StandardScaler`, **chỉ cho cột tải**. Fit trên mọi giờ đến hết 31/12/2015 23:00, **trừ 120 giờ Sandy**. Các giờ từ 03/11 đến 09/11/2012 vẫn được dùng để fit.
 - **Scale `y` (đã chốt):** `y` dùng cùng scaler với cột tải trong `X_seq`. Dự báo phải được inverse-transform về MW **trước khi tạo file dự báo và tính metric**.
 - **Cột lịch:** Bảo quyết định cách chia 8 cột của `cfg.LSTM_CAL_COLS` vào `X_seq` và `X_day`. **Chỉ được chọn cột, không được biến đổi.**
+- **6 cột ngày đặc biệt (sắp có, CHƯA CÀI ĐẶT):** hôm qua là lễ, sau Lễ Tạ ơn, 24/12, 26–31/12, lễ lớn (Năm mới, Tạ ơn, Giáng sinh), số ngày lễ trong D−1…D−7. Định nghĩa ở KH 4.3. "Hôm qua là lễ" là `is_holiday` của D−1, bật bất kể D có là lễ hay không.
+  - Thanh Tùng sẽ thêm các cột này vào `calendar_features` sau khi gộp nhánh `eda`, rồi báo Bảo. **Trước đó, không dùng và không tự tạo cột tương tự.**
+  - Khi đã có, Bảo **được quyền** thêm các cột này vào `X_day`, không bắt buộc. Mỗi bộ cột khác nhau tính là một cấu hình. Không có cờ nào cần lịch của ngày D+1.
+  - Cột số ngày lễ không phải cờ 0/1 (giá trị 0–2 trong train và val). Đã chốt: **giữ số nguyên, không scale**.
+- **Nhóm metric mới (sắp có, CHƯA CÀI ĐẶT):** `evaluate` sẽ có thêm nhóm ngày đặc biệt, gồm các ngày là lễ hoặc có ít nhất 1 trong 5 cờ bật (không tính cột số ngày lễ). A dùng nhóm này trong luật giữ nhóm cờ. C vẫn chọn cấu hình theo `overall` MAPE (KH 4.4, 4.5).
+- **B dùng cột lịch theo C:** model B (XGBoost-raw) dùng các cột dạng thô tương ứng với cột lịch của cấu hình LSTM cuối (ví dụ `doy_sin/cos` → `dayofyear`), kể cả các cột ngày đặc biệt nếu C dùng. B chỉ tune sau khi C đã chốt. Khi chốt, **gửi Thanh Tùng danh sách cột lịch đã dùng** trong `X_seq` và `X_day` (KH 5B).
 - **Loss:** chọn MSE hoặc MAE khi tune trên val, và ghi rõ lựa chọn cuối.
 - **Chọn cấu hình:** theo `overall` MAPE trên val. **Early stopping** dùng loss của model trên val. **Không retrain** trên train+val.
 - **Seed:** khi tune dùng seed 42.
   - Nếu 2–3 cấu hình tốt nhất có MAPE trên val sát nhau, chạy lại các cấu hình đó với seed 42, 43, 44, rồi chọn theo MAPE trung bình.
   - Cấu hình cuối chạy đủ seed 42, 43, 44, báo cáo mean ± std.
-- **Ngân sách tune:** ghi dải tham số và **số cấu hình** đã thử (không tính theo số lần train). A, B và C nên có số cấu hình tương đương, nên cần thống nhất với Thanh Tùng.
+- **Ngân sách: 20 cấu hình** (A, B và C mỗi model 20), tính cả việc thử các bộ cột lịch, tune tham số và loss.
+  - Đếm theo cấu hình, không đếm theo số lần train. Chạy lại cùng cấu hình với seed khác thì không tính thêm.
+  - Ghi dải tham số và **số cấu hình** đã thử (`n_configs` của `log_result`). Bộ cột lịch cũng phải có trong `config`.
 - **Giờ imputed:** vẫn dùng trong loss khi train và early stopping. Chỉ bị loại khi báo metric (`evaluate` tự làm).
 - **Tên file dự báo:** `predictions/lstm_<split>_seed<k>.csv`, với `<split>` là `val` hoặc `test` (KH 4.4). Dùng `save_predictions`, không tự đặt tên.
 
 ## 6. Làm việc với git (KH 7, Quy ước git)
 
-- **Nhánh riêng:** Bảo dùng nhánh `lstm`, Thanh Tùng dùng nhánh `xgboost`. Chỉ gộp vào `main` qua pull request.
+- **Nhánh riêng:** Bảo dùng nhánh `lstm`, Thanh Tùng dùng nhánh `xgboost`. Việc chung có thể làm trên nhánh riêng theo chủ đề (ví dụ `eda`). Chỉ gộp vào `main` qua pull request.
   ```powershell
   git switch -c lstm             # chỉ lần đầu
   git push -u origin lstm
@@ -244,9 +254,10 @@ save_predictions(pred, "lstm", "val", clean, seed=cfg.SEED)  # predictions/lstm_
 - [ ] Mỗi lần chạy (mỗi cấu hình, mỗi seed) đã ghi 1 dòng vào `results/lstm.csv` bằng `log_result`. Không sửa dòng cũ.
 - [ ] Cột `git_commit` là commit của code đã chạy, không phải `unknown` và không có `-dirty`. Nên commit code trước khi chạy chính thức.
 - [ ] Cấu hình cuối đã chạy đủ 3 seed (42, 43, 44).
-- [ ] **Chưa xem test khi chưa chốt model.** Chỉ mở test khi `cfg.FINAL_MODELS` đã có **cả A, B và C** (`xgb`, `xgb-raw`, `lstm`). Không tự tính metric trên test bằng cách khác. Khi chốt LSTM, gửi cấu hình cho Thanh Tùng để thêm vào `FINAL_MODELS` (KH 4.5).
+- [ ] **Chưa xem test khi chưa chốt model.** Chỉ mở test khi `cfg.FINAL_MODELS` đã có **cả A, B và C** (`xgb`, `xgb-raw`, `lstm`). Không tự tính metric trên test bằng cách khác. Khi chốt LSTM, gửi cấu hình, gồm cả danh sách cột lịch, cho Thanh Tùng để thêm vào `FINAL_MODELS` (KH 4.5).
 
 ## 8. Việc đang chờ Bảo
 
 - [ ] Chạy các lệnh kiểm tra môi trường Kaggle ở mục 2 và gửi kết quả (KH 9).
+- [ ] Xem định nghĩa 6 cột ngày đặc biệt (KH 4.3). Nếu thấy chỗ nào không phù hợp với LSTM thì báo Thanh Tùng trước khi cài đặt.
 - [ ] Sửa notebook LSTM cũ (`LSTM_PJME_dayahead.ipynb`) theo code chung, rồi lưu thành `notebooks/lstm_*.ipynb`. Những chỗ chưa khớp được liệt kê ở KH 10. **Không** dùng MAPE 4,97% cũ để so sánh.

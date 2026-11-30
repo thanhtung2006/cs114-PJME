@@ -1,6 +1,6 @@
 # Kế hoạch thực nghiệm và các thống nhất — Đồ án CS114: Dự báo phụ tải điện PJME
 
-> Cập nhật: 30/11/2026 (bản 10 — đổi thứ tự bước 3 và 4, quy tắc loại ngày tổng quát và số ngày từng tập, tên file dự báo, quy tắc ngày cao điểm, cơ chế chặn test, mỗi model một file kết quả, quy ước git; chốt quy tắc scale `y`, giờ imputed khi train, cách chọn cấu hình và 7 cờ ngày lễ của B; bản 9 — đổi quy tắc `is_holiday`, thêm cột `imputed` và định dạng file sạch, loại mẫu D = 10/12/2010, metric bỏ các giờ có `imputed` khác 0, model B dùng lịch dạng thô; bản 8 — làm rõ cách fit scaler của LSTM, sửa lý do không dùng MinMaxScaler, thêm quy tắc scale `y`; bản 7 — chốt mốc Sandy, thêm kết quả notebook 00; bản 6 — thêm phân công). Đây là **nguồn sự thật** cho mọi quyết định của nhóm. Các mục ghi **[ĐÃ CHỐT]** không được tự ý thay đổi. Muốn đổi thì nhóm thống nhất trước, cập nhật file này, rồi mới sửa code.
+> Cập nhật: 30/11/2026 (bản 12 — đổi điều kiện 2 của luật giữ nhóm cờ và thêm kế hoạch cho nhóm metric ngày đặc biệt (chưa cài đặt), ablation của A làm cộng dồn, chốt cách tính cột "hôm qua là lễ" và cột số ngày lễ, ghi rõ cột lịch của B (có `dayofyear`); bản 11 — mô tả lại notebook 01 theo hướng khám phá và thêm kết quả chính, feature của A chốt bằng ablation trên val, kế hoạch thêm 6 cột ngày đặc biệt (chưa cài đặt), ngân sách 20 cấu hình, thứ tự ablation của A và luật giữ nhóm cờ, 5A là bộ feature khởi điểm, B dùng cột lịch theo C, nhánh theo chủ đề; bản 10 — đổi thứ tự bước 3 và 4, quy tắc loại ngày tổng quát và số ngày từng tập, tên file dự báo, quy tắc ngày cao điểm, cơ chế chặn test, mỗi model một file kết quả, quy ước git; chốt quy tắc scale `y`, giờ imputed khi train, cách chọn cấu hình và 7 cờ ngày lễ của B; bản 9 — đổi quy tắc `is_holiday`, thêm cột `imputed` và định dạng file sạch, loại mẫu D = 10/12/2010, metric bỏ các giờ có `imputed` khác 0, model B dùng lịch dạng thô; bản 8 — làm rõ cách fit scaler của LSTM, sửa lý do không dùng MinMaxScaler, thêm quy tắc scale `y`; bản 7 — chốt mốc Sandy, thêm kết quả notebook 00; bản 6 — thêm phân công). Đây là **nguồn sự thật** cho mọi quyết định của nhóm. Các mục ghi **[ĐÃ CHỐT]** không được tự ý thay đổi. Muốn đổi thì nhóm thống nhất trước, cập nhật file này, rồi mới sửa code.
 
 ## 1. Bối cảnh
 
@@ -159,10 +159,14 @@ Kết quả là 1 file sạch: `data/02-preprocessed/PJME_clean.csv`. Không ai 
 | Thô | `hour`, `dayofweek`, `month`, `dayofyear`, `is_weekend`, `is_holiday` |
 | Sin/cos | `hour_sin`, `hour_cos` (chu kỳ 24) · `dow_sin`, `dow_cos` (chu kỳ 7) · `doy_sin`, `doy_cos` (chu kỳ 365,25) |
 
-- **Quy tắc: model được chọn cột theo tên trong config, không được tự biến đổi feature lịch.** XGBoost dùng dạng thô. LSTM dùng sin/cos cộng các cờ `is_weekend`, `is_holiday`. Cột `imputed` (mục 4.1) không phải feature.
+- **Quy tắc: model được chọn cột theo tên trong config, không được tự biến đổi feature lịch.** XGBoost dùng dạng thô. LSTM dùng sin/cos cộng các cờ `is_weekend`, `is_holiday`. Sau khi có 6 cột ngày đặc biệt ở cuối mục này, các model được dùng thêm theo quy định ở đó. Cột `imputed` (mục 4.1) không phải feature.
 - **`is_holiday` = 1 nếu ngày đó là ngày lễ thật HOẶC ngày nghỉ bù** (quy tắc mới, chốt ngày 30/11/2026), tính theo ngày của nhãn đã trừ 1 giờ.
   - **Nguồn:** chỉ dùng `pandas.tseries.holiday.USFederalHolidayCalendar`. Ngày nghỉ bù lấy trực tiếp từ lịch này. Ngày lễ thật lấy từ cùng các quy tắc của lịch, nhưng bỏ phần dời sang ngày nghỉ bù (`observance`). Không dùng thư viện `holidays`.
-  - **Lý do:** khi ngày lễ rơi vào cuối tuần, lịch gốc chỉ trả về ngày nghỉ bù, nên ngày lễ thật lại có `is_holiday = 0`. Ví dụ, 25/12/2016 là Chủ nhật nên lịch chỉ trả về 26/12/2016. Tải có thể khác ngày thường ở cả hai ngày, nên cả hai đều được đánh dấu. Đây là nhận định khi thiết kế, **chưa kiểm chứng**. Nếu kiểm tra thì không dùng test.
+  - **Lý do:** khi ngày lễ rơi vào cuối tuần, lịch gốc chỉ trả về ngày nghỉ bù, nên ngày lễ thật lại có `is_holiday = 0`. Ví dụ, 25/12/2016 là Chủ nhật nên lịch chỉ trả về 26/12/2016. Tải có thể khác ngày thường ở cả hai ngày, nên cả hai đều được đánh dấu.
+  - **Đã kiểm tra trên train** (notebook 01, mục 4.1; so với ngày nền cùng thứ trong ±3 tuần). Kết quả phù hợp, **giữ nguyên quy tắc**:
+    - Lễ thật vào cuối tuần thấp hơn 7,2% (CI 95%: −10,9% đến −3,3%, n = 15).
+    - Ngày nghỉ bù thấp hơn 7,5% (CI 95%: −10,5% đến −4,0%, n = 15). Nếu bỏ dịp Giáng sinh và Năm mới thì chỉ còn n = 7 và CI chứa 0, nên chỉ mô tả.
+    - Khi xét riêng từng loại lễ, chưa đủ bằng chứng cho Martin Luther King, Ngày Washington, Chiến sĩ trận vong và Columbus. Điều này không có nghĩa các ngày đó không có ảnh hưởng.
   - **18 trường hợp ngày lễ thật khác ngày nghỉ bù trong dữ liệu** (train 15, val 1, test 2). Ở mỗi trường hợp, cả hai ngày đều có `is_holiday = 1`:
 
     | Ngày lễ | Ngày thật → ngày nghỉ bù |
@@ -176,6 +180,22 @@ Kết quả là 1 file sạch: `data/02-preprocessed/PJME_clean.csv`. Không ai 
     | Giáng sinh, val (1) | 25/12/2016 → 26/12/2016 |
 
     Năm 2018 còn 11/11/2018 → 12/11/2018, nhưng nằm sau mốc cuối của dữ liệu. Các ngày lễ khác trong giai đoạn này không có nghỉ bù.
+- **Kế hoạch thêm 6 cột ngày đặc biệt (chốt ngày 30/11/2026, CHƯA CÀI ĐẶT).** Các cột này sẽ được thêm vào `calendar_features` (code chung) ở bước 5, mục 6, sau khi gộp nhánh `eda`. **Trước đó, không model nào được dùng hoặc tự tạo các cột này.** Bằng chứng trên train: notebook 01, mục 1.5, 2.4 và 5.1.
+
+  | Cột (tên chốt ở bước 5) | Định nghĩa dự kiến, tính theo ngày D của nhãn |
+  |---|---|
+  | Hôm qua là lễ | `is_holiday` của D−1, **bật bất kể D có là lễ hay không** |
+  | Sau Lễ Tạ ơn | D−1 là Lễ Tạ ơn |
+  | 24/12 | D là 24/12 |
+  | 26–31/12 | D thuộc 26–31/12 |
+  | Lễ lớn | D là ngày lễ thật (không tính ngày nghỉ bù) của Năm mới, Lễ Tạ ơn hoặc Giáng sinh. Cách gộp ba lễ này dựa trên kết quả train |
+  | Số ngày lễ trong D−1…D−7 | Số ngày có `is_holiday = 1` trong 7 ngày trước D. **Giữ số nguyên, không scale.** Trong train và val, giá trị từ 0 đến 2 (đếm theo lịch) |
+
+  - Cả 6 cột chỉ cần lịch của ngày D và các ngày trước đó. **Không thêm hai cờ cần lịch D+1** ("ngày mai là lễ", "ngày kẹp"), vì chưa đủ bằng chứng sau khi tách các ngày đặc biệt khác.
+  - **Đây là cột chung.** A thử cả 6 cột trong ablation (mục 4.5). C được quyền dùng qua `X_day`, không bắt buộc. B dùng cột nào là theo C (mục 5, phần B). **Không model nào tự tạo cờ riêng.**
+  - **Khác với notebook 01:** khi đếm, notebook chỉ bật "hôm qua là lễ" nếu D không phải lễ (train 139 ngày, val 10 ngày). Theo định nghĩa chính thức ở trên, con số là 154 và 11 ngày. Phần đo sai số của `lag_24` trong notebook vẫn chỉ xét ngày D không phải lễ.
+  - **Yêu cầu khi viết code:** giá trị các cột **không được phụ thuộc vào ngày đầu của index**. Vì vậy, phải tra ngày lễ từ 7 ngày trước ngày đầu của index, và có test cho việc này.
+  - **Tên cột** sẽ chốt khi duyệt kế hoạch bước 5.
 - Chưa dùng biến ngoài như nhiệt độ. Nếu thêm sau thì thêm cho cả 2 model.
 - **Quy tắc công bằng:** mọi feature của XGBoost phải tính được từ cửa sổ 168 giờ và thông tin lịch. Cụ thể:
   - Không dùng `lag_364`.
@@ -199,6 +219,7 @@ Kết quả là 1 file sạch: `data/02-preprocessed/PJME_clean.csv`. Không ai 
   - Metric theo giờ trong ngày (0–23, theo nhãn đã trừ 1 giờ).
   - Metric theo mùa, gom theo **tháng, không theo năm**: DJF = {12, 1, 2}, MAM = {3, 4, 5}, JJA = {6, 7, 8}, SON = {9, 10, 11}.
   - Metric trên ngày lễ và ngày thường.
+  - **Metric trên ngày đặc biệt (CHƯA CÀI ĐẶT, sẽ thêm ở bước 5, mục 6):** các ngày là lễ (`is_holiday = 1`) **hoặc** có ít nhất 1 trong 5 cờ ngày đặc biệt bật. 5 cờ này là 6 cột ở mục 4.3 trừ cột số ngày lễ. Trong val có **26 ngày** (đếm theo lịch). Nhóm này dùng cho luật giữ nhóm cờ ở mục 4.5, không thay nhóm ngày lễ và ngày thường.
   - Metric trên **ngày cao điểm**, tức 5% *số ngày* có tải đỉnh ngày cao nhất trong tập đánh giá.
     - Tải đỉnh ngày là max của `y_true` trên các giờ có `imputed = 0`.
     - **Quy tắc làm tròn:** chọn `ceil(5% × số ngày)`, tức 19 ngày với val và 29 ngày với test. Nếu tải đỉnh bằng nhau thì chọn ngày sớm hơn.
@@ -217,7 +238,24 @@ Kết quả là 1 file sạch: `data/02-preprocessed/PJME_clean.csv`. Không ai 
 
   Chốt model nào thì ghi cấu hình vào `FINAL_MODELS` và commit, để git lưu thời điểm chốt. Không đổi cấu hình sau khi đã xem test. Cơ chế này chỉ ngăn nhầm lẫn, không ngăn được việc cố tình tự tính.
 - **Loss là một cấu hình được tune trên val**, cho cả hai model. XGBoost chọn giữa `reg:squarederror` và `reg:absoluteerror`, LSTM chọn giữa MSE và MAE. Ghi rõ lựa chọn cuối.
-- **Ngân sách tune:** ghi dải tham số đã thử và **số cấu hình đã thử** (đếm theo cấu hình, không đếm theo số lần train) cho **A, B và C**. Ba model nên có số cấu hình tương đương.
+- **Ngân sách: 20 cấu hình cho mỗi model (A, B, C)** (chốt ngày 30/11/2026).
+  - **Tính cả** ablation feature (gồm cấu hình mốc), tune tham số và loss. Mỗi bộ feature, bộ cột lịch hoặc cách biến đổi target khác nhau là một cấu hình, và phải có trong cột `config`.
+  - Đếm theo cấu hình, không đếm theo số lần train. Chạy lại cùng một cấu hình với seed khác thì không tính thêm.
+  - Ghi dải tham số đã thử và **số cấu hình đã thử** cho A, B và C.
+- **Ablation của A làm cộng dồn** (chốt ngày 30/11/2026), bắt đầu từ bộ khởi điểm 5A và theo thứ tự dưới đây. Mỗi bước chỉ thử một thay đổi, so với **cấu hình đang giữ** sau bước trước. Nếu đạt thì giữ thay đổi đó rồi mới sang bước tiếp theo, nếu không thì bỏ. Bước 2 dùng luật riêng ở dưới. Các bước khác theo quy tắc chung: giữ thay đổi nếu `overall` MAPE trên val giảm.
+  1. Đổi target thành `y / M(1)`, với `M(1)` là mean của ngày D−1.
+  2. Thêm nhóm 6 cột ngày đặc biệt (mục 4.3), sau khi các cột đã có trong `calendar_features`.
+  3. Thêm nhóm xu hướng: `trend_d1_vs_prev6` (mean ngày D−1 / trung bình mean các ngày D−2…D−7) và `diff_24_168` (`lag_24` − `lag_168`).
+  4. Bỏ `lag_168`.
+
+  **Bỏ nhóm EWMA** khỏi ablation, vì half-life tốt nhất của cả hai loại đều nằm ở biên dưới của danh sách đã thử, và các feature này trùng nhiều thông tin với feature đã có. Theo |r| sau lịch, `ewma_same_hour` – `lag_24` là 0,933, `ewma_168h` – `last_23h` là 0,928 và `ewma_168h` – `mean_d1` là 0,992 (notebook 01, mục 2.1 và 2.2). Các ứng viên khác của notebook 01 không nằm trong thứ tự này.
+- **Luật giữ nhóm 6 cột ngày đặc biệt trong ablation của A** (đặt trước khi chạy, không đổi sau khi xem kết quả):
+  - Thử **cả 6 cột cùng lúc**. So cấu hình đang giữ sau bước 1 với chính cấu hình đó khi thêm 6 cột.
+  - **Giữ cả nhóm** nếu đạt **cả hai** điều kiện trên val, nếu không thì bỏ cả nhóm:
+    1. `overall` MAPE không tăng.
+    2. **MAPE của nhóm ngày đặc biệt giảm.** Nhóm này gồm các ngày là lễ **hoặc** có ít nhất 1 trong 5 cờ bật (mục 4.4).
+  - **Lý do đổi điều kiện 2** (bản 11 dùng nhóm ngày lễ): trong val, 5 cờ bật trong 19 ngày nhưng chỉ 4 ngày là lễ, nên nhóm ngày lễ (11 ngày) bỏ sót phần lớn các ngày mà cờ tác động. Luật được đổi **trước khi chạy ablation**, chỉ dựa vào số ngày đếm theo lịch. Khi đó chưa có kết quả nào của A, B, C.
+  - Luật này bổ sung cho quy tắc chọn cấu hình theo `overall` MAPE ở trên. Nếu nhóm bị bỏ thì không chọn cấu hình có nhóm này làm cấu hình cuối của A.
 - **Seed:**
   - Khi tune: mỗi cấu hình chạy **1 seed (42)**.
   - Nếu 2–3 cấu hình tốt nhất có MAPE trên val sát nhau, chạy lại riêng các cấu hình đó với 3 seed (42, 43, 44), rồi chọn theo MAPE trung bình.
@@ -237,30 +275,33 @@ Kết quả là 1 file sạch: `data/02-preprocessed/PJME_clean.csv`. Không ai 
 | Mã | Mô hình | Input | Vai trò |
 |---|---|---|---|
 | Baseline | Seasonal naive | Tải tuần trước | Mốc tham chiếu (bắt buộc) |
-| A | XGBoost + feature | Feature tự thiết kế | Mô hình chính 1 |
+| A | XGBoost + feature | Feature tự thiết kế: bắt đầu từ bộ 5A, chốt bằng ablation trên val | Mô hình chính 1 |
 | C | LSTM | Chuỗi 168 giờ + lịch | Mô hình chính 2 |
-| B | XGBoost-raw | 168 giá trị tải thô + lịch **dạng thô** của giờ đích + 7 cờ `is_holiday` của các ngày D−1 đến D−7, không có feature tự thiết kế | Ablation, làm sau |
+| B | XGBoost-raw | 168 giá trị tải thô + các cột lịch mà cấu hình cuối của C dùng, ở **dạng thô** + 7 cờ `is_holiday` của các ngày D−1 đến D−7, không có feature tự thiết kế | Ablation, làm sau khi chốt C |
 
-### A. XGBoost (thiết kế ban đầu)
+### A. XGBoost (bộ feature khởi điểm)
 
 - 1 model chung. Mỗi dòng dữ liệu là 1 giờ (D, h) cần dự báo.
-- Feature:
+- **Các feature dưới đây là bộ khởi điểm (cấu hình mốc), chưa phải bộ cuối.** Bộ feature cuối được chốt bằng **ablation trên val**, theo thứ tự và ngân sách ở mục 4.5.
+- Feature khởi điểm:
   - `lag_24`, `lag_48`, `lag_168`, tính theo giờ đích.
   - Trung bình cùng giờ trong 7 ngày qua.
   - Mean, max, min của ngày D−1.
   - Tải lúc 23:00 ngày D−1.
-  - Lịch dạng thô của giờ đích (từ `calendar_features`).
+  - Lịch dạng thô của giờ đích (6 cột thô hiện có của `calendar_features`).
+- **Nếu dùng biến đổi target** (ví dụ `y / M(1)`), phải **đổi dự báo về MW trước khi tạo file dự báo và tính metric**. Loss giữa các cách biến đổi không so trực tiếp được, nên chỉ so bằng MAPE trên MW.
 - Early stopping trên val. Loss và seed theo mục 4.5.
 - Bộ feature là tham số cấu hình, để chạy B chỉ cần đổi config.
 
 ### C. LSTM (thiết kế ban đầu)
 
 - `X_seq`: (N, 168, n_feat). Mỗi bước gồm tải đã scale, `hour_sin/cos`, `dow_sin/cos`, `is_holiday`, `is_weekend`.
-- `X_day`: (N, k). Lịch của ngày D, lấy từ `calendar_features`: `dow_sin/cos`, `doy_sin/cos`, `is_holiday`, `is_weekend`.
+- `X_day`: (N, k). Lịch của ngày D, lấy từ `calendar_features`: `dow_sin/cos`, `doy_sin/cos`, `is_holiday`, `is_weekend`. Sau bước 5 (mục 6), C **được quyền** thêm các cột ngày đặc biệt ở mục 4.3 vào `X_day`. Mỗi bộ cột khác nhau tính là một cấu hình trong ngân sách 20 cấu hình.
+- **Khi chốt cấu hình cuối, ghi rõ danh sách cột lịch C dùng**, vì B dùng theo danh sách này (phần B).
 - `y`: (N, 24).
 - Kiến trúc: LSTM (1–2 lớp, khoảng 64 unit) đọc `X_seq`, nối với `X_day`, qua Dense, rồi Dense(24). Optimizer Adam, early stopping trên val. Loss và seed theo mục 4.5.
 - **Scaler:** dùng `StandardScaler`.
-  - **Chỉ áp dụng cho cột tải.** Feature lịch giữ nguyên, vì đã nằm trong [-1, 1] hoặc là cờ 0/1, và mục 4.3 không cho tự biến đổi feature lịch.
+  - **Chỉ áp dụng cho cột tải.** Feature lịch giữ nguyên, vì đã nằm trong [-1, 1] hoặc là cờ 0/1, và mục 4.3 không cho tự biến đổi feature lịch. Riêng cột số ngày lễ (chưa cài đặt) là số nguyên, giá trị 0–2 trong train và val. Nếu C dùng cột này thì **giữ số nguyên, không scale** (chốt ngày 30/11/2026).
   - **Dữ liệu để fit:** mọi giờ có nhãn ≤ 31/12/2015 23:00 (nhãn đã trừ 1 giờ), **trừ** các giờ trong [`SANDY_START`, `SANDY_END`], tức 120 giờ từ 29/10/2012 00:00 đến 02/11/2012 23:00.
   - Các giờ của những ngày D bị loại nhưng nằm ngoài khoảng Sandy (03/11–09/11/2012) **vẫn được dùng để fit scaler** vì nằm ngoài khoảng [`SANDY_START`, `SANDY_END`] đã chốt.
   - `y` dùng cùng scaler với cột tải trong `X_seq`; dự báo phải inverse-transform về MW trước khi tạo file dự báo và tính metric (mục 4.4).
@@ -269,11 +310,30 @@ Kết quả là 1 file sạch: `data/02-preprocessed/PJME_clean.csv`. Không ai 
 
 ### B. XGBoost-raw (làm trước khi viết phần phân tích)
 
-- Input: 168 giá trị tải thô trong cửa sổ, và lịch **dạng thô** của giờ đích (các cột dạng thô ở mục 4.3, đã gồm lịch ngày D và giờ đích `hour`), **cộng 7 cờ `is_holiday` của các ngày D−1 đến D−7** (chốt ngày 30/11/2026). Các cờ này lấy từ `calendar_features`. Chúng cần có vì `X_seq` của LSTM cũng chứa cờ ngày lễ của 168 giờ quá khứ. B dùng cùng nguồn thông tin với LSTM (168 giờ quá khứ + lịch), nhưng lịch ở dạng thô thay vì sin/cos. B không có feature tự thiết kế.
-- Tune với ngân sách tương đương A.
+- Input gồm 3 phần, không có feature tự thiết kế:
+  1. 168 giá trị tải thô trong cửa sổ.
+  2. **Đúng các cột lịch mà cấu hình cuối của C dùng, ở dạng thô** (chốt ngày 30/11/2026). Các cột này lấy từ `calendar_features`, tính cho giờ đích.
+
+       | Cột C dùng | Cột tương ứng của B |
+       |---|---|
+       | `hour_sin`, `hour_cos` | `hour` |
+       | `dow_sin`, `dow_cos` | `dayofweek` |
+       | `doy_sin`, `doy_cos` | **`dayofyear`** |
+       | `is_weekend`, `is_holiday` | Giữ nguyên |
+       | Cột ngày đặc biệt (mục 4.3), nếu C dùng | Giữ nguyên |
+
+     - **Theo thiết kế hiện tại của C, B có `hour`, `dayofweek`, `dayofyear`, `is_weekend` và `is_holiday`.** B dùng cột ngày đặc biệt nào **khi và chỉ khi** cấu hình cuối của C dùng cột đó.
+     - **B có `dayofyear` nhưng không có `month`**, vì C không có cột `month`. Đây là thay đổi so với bản 10, khi B dùng đủ 6 cột thô. B vẫn biết thời điểm trong năm nhờ `dayofyear`.
+     - **B luôn giữ `hour` của giờ đích.** Mỗi dòng của B là một giờ, nên thiếu cột này thì B không biết đang dự báo giờ nào. C không cần vì xuất cả 24 giờ cùng lúc.
+  3. **7 cờ `is_holiday` của các ngày D−1 đến D−7** (chốt ngày 30/11/2026), lấy từ `calendar_features`. Các cờ này cần có vì `X_seq` của LSTM cũng chứa cờ ngày lễ của 168 giờ quá khứ.
+     - **Đã kiểm tra trên train** (notebook 01, mục 2.4 và 4.2): khi D−k là lễ, bias của `lag_{24k}` thấp hơn 5,5–7,0 điểm phần trăm ở cả 7 giá trị k, và mọi CI đều nằm dưới 0. Kết quả phù hợp, **giữ nguyên 7 cờ**.
+     - MAPE chỉ tăng rõ ở k = 1, 2, 3, 4, 7. Kết quả cho thấy tải đầu vào bị lệch, chưa chứng minh cờ giúp B dự báo tốt hơn.
+- **Chỉ bắt đầu tune B sau khi đã chốt cấu hình cuối của C**, vì cột lịch của B phụ thuộc vào C. Khi làm B, tách danh sách cột lịch của B khỏi `XGB_CAL_COLS` (A và B đang dùng chung).
+- Tune với ngân sách 20 cấu hình (mục 4.5).
 - Cách đọc kết quả:
   - A so với B cho thấy tác động của feature engineering.
   - B so với C cho thấy tác động của loại model.
+  - Nếu A dùng cột lịch khác B và C (ví dụ `month` hoặc các cột ngày đặc biệt) thì chênh lệch A–B và A–C còn gồm khác biệt về đầu vào lịch. Phải nêu rõ khi phân tích.
 
 ## 6. Code chung (viết trước khi bàn giao)
 
@@ -290,21 +350,36 @@ Kết quả là 1 file sạch: `data/02-preprocessed/PJME_clean.csv`. Không ai 
 1. **`notebooks/00_data_audit.ipynb`** trên dữ liệu gốc. Đưa ra bằng chứng cho từng bước tiền xử lý (bảng ở mục 4.1) và chốt mốc Sandy. Làm được ngay vì chỉ đọc file, không cần code chung.
 2. **`config`, `preprocess`, `calendar_features`, `requirements.txt`.** Report của `preprocess` phải in lại đúng các con số trong notebook 00.
 3. **`make_samples`, `evaluate`, baseline.** Xong bước này thì push và bàn giao cho Hồng Bảo, rồi tách việc làm model A và C.
-4. **`notebooks/01_eda.ipynb`** trên chuỗi sạch (đã trừ 1 giờ), dùng `calendar_features`. Đưa ra bằng chứng cho lựa chọn feature và model. Bước này làm **song song với việc làm model**.
+4. **`notebooks/01_eda.ipynb`** trên chuỗi sạch (đã trừ 1 giờ), dùng `calendar_features`. Khám phá dữ liệu train để tìm **feature ứng viên** kèm bằng chứng, **không chốt feature**. Bước này làm **song song với việc làm model**.
+5. **Thêm 6 cột ngày đặc biệt vào `calendar_features` (mục 4.3) và nhóm metric ngày đặc biệt vào `evaluate` (mục 4.4)**, trên cùng một nhánh. Đây là code chung, kèm config và test. Làm thành bước riêng **sau khi gộp nhánh `eda` vào `main`**, rồi báo Hồng Bảo.
 
-### Notebook EDA (`01_eda.ipynb`): mỗi biểu đồ gắn với một quyết định
+### Notebook EDA (`01_eda.ipynb`): khám phá để tìm feature ứng viên
 
-| Biểu đồ | Dùng để |
+**Vai trò:** khám phá dữ liệu theo hướng mở để lập **danh sách feature ứng viên** cho A, mỗi feature kèm bằng chứng, đồng thời chuẩn bị nội dung EDA cho báo cáo. **Notebook không chốt feature.** Feature cuối của A được chốt bằng **ablation trên val** trong pipeline XGBoost, tính vào ngân sách của A (mục 4.5).
+
+| Phần | Nội dung |
 |---|---|
-| Toàn chuỗi; trung bình theo năm | Xu hướng dài hạn. XGBoost không ngoại suy được, nên cần biết mức tải của **val** có nằm ngoài khoảng đã thấy khi train không. Trước khi mở test, "toàn chuỗi" chỉ gồm train và val |
-| Boxplot theo giờ, thứ, tháng | Lý do dùng feature lịch |
-| ACF | Lý do chọn lag 24 và lag 168 |
-| Ngày lễ so với ngày thường | Lý do có `is_holiday` |
-| Histogram | Phân phối giá trị |
+| 1. Khám phá (train) | Toàn chuỗi, mức tải theo năm và so val với train; mùa vụ theo giờ, thứ, tháng; hình dạng ngày; ACF và PACF; ngày lễ và các ngày quanh lễ; độ biến động và phân phối |
+| 2. Feature ứng viên | Feature từ tải (chỉ trong cửa sổ 168 giờ), các cặp trùng thông tin, biến đổi target, sai số của lag khi ngày quá khứ là lễ |
+| 3. Ngoài phạm vi | Lag dài hơn 168 giờ, thời tiết, biến năm. Chỉ ghi lại, không đưa vào A |
+| 4. Kiểm tra quy tắc đã chốt | Quy tắc `is_holiday` (mục 4.3) và 7 cờ của B (mục 5) |
+| 5. Tổng kết | Nguyên tắc cho cờ ngày đặc biệt, bảng "quan sát → feature ứng viên → ablation", danh sách hình |
+
+- Các định nghĩa và ngưỡng được ghi trong notebook **trước khi tính** và không đổi sau khi xem kết quả. Phần kiểm tra thêm được ghi rõ là thêm sau.
+- **Mục 5.2 của notebook là đề xuất trước khi chốt.** Kế hoạch ablation chính thức nằm ở mục 4.5 của file này.
+
+**Kết quả chính (train, trừ ý so val với train):**
+- **Ngoại suy:** không có giờ val nào nằm ngoài khoảng của `y` khi train (19.247–62.009 MW). Mean của val là 31.338 MW, thấp hơn mọi năm train (thấp hơn năm thấp nhất 0,5%). Kết quả này **không suy ra được cho test**.
+- **`lag_168` chủ yếu phản ánh lịch:** ACF ở lag 168 là 0,79, nhưng sau khi trừ lịch chỉ còn 0,13. Feature có r sau lịch cao nhất là `last_23h` (tải 23:00 ngày D−1, r = 0,84); `lag_24` đạt 0,76.
+- **Ngày đặc biệt** (so với ngày nền cùng thứ trong ±3 tuần): Năm mới −14,1%, Tạ ơn −14,4%, Giáng sinh −12,2%, sau Lễ Tạ ơn −9,9%, 24/12 −8,5%; 26–31/12 là −4,2% với ngày làm việc và −5,7% với cuối tuần. Các số của 24/12 và 26–31/12 không tính ngày nghỉ bù; nhóm 26–31/12 cũng không tính ngày kẹp.
+- **Khi D−1 là lễ và D không phải lễ:** MAPE của `lag_24` là 8,24%, so với 4,64% khi D−1 không phải lễ (chuẩn hóa theo tháng × thứ). Bias thấp hơn 5,5 điểm phần trăm.
+- **Biến đổi target:** `y / M(1)` ổn định nhất giữa các năm. **Chưa chứng minh được cách này giúp A tốt hơn**, vì A đã có mean của ngày D−1.
+
+**Hình đề xuất cho phần Dataset của báo cáo (6 hình, trong `results/figures/`):** `01_series`, `01_yearly_level`, `01_boxplots`, `01_daily_shape`, `01_acf_pacf`, `01_holiday_effect`. Bảy hình `01_*` còn lại để tham khảo.
 
 Không vẽ biểu đồ theo giờ, thứ hay ngày lễ trên dữ liệu gốc, vì nhãn gốc lệch 1 giờ.
 
-**Tránh rò rỉ dữ liệu:** vì làm song song với model, notebook 01 **chỉ dùng train để chọn feature và model**. Phần kiểm tra ngoại suy so **val** với train. Mọi phần có test chỉ làm **sau khi mở test** (mục 4.5).
+**Tránh rò rỉ dữ liệu:** notebook 01 cắt chuỗi đến hết val ngay khi đọc. Mọi kết luận về pattern và feature ứng viên **chỉ dựa trên train**. Dữ liệu tải của **val** chỉ dùng để kiểm tra ngoại suy. Mọi phần có test chỉ làm **sau khi mở test** (mục 4.5).
 
 ## 7. Cấu trúc repo
 
@@ -323,7 +398,7 @@ PJME/
 ├── entrypoint/              # Script chạy từ dòng lệnh
 ├── notebooks/               # Gọi lại code trong src/, không viết lại
 │   ├── 00_data_audit.ipynb  # Kiểm tra dữ liệu gốc → bằng chứng cho tiền xử lý
-│   └── 01_eda.ipynb         # EDA trên chuỗi sạch → bằng chứng cho feature/model
+│   └── 01_eda.ipynb         # EDA trên chuỗi sạch → feature ứng viên kèm bằng chứng
 ├── src/                     # Code chung: preprocess, calendar_features, make_samples, evaluate
 │   └── pipelines/           # Pipeline train/predict của từng model
 ├── tests/                   # Kiểm tra cho code chung
@@ -336,6 +411,7 @@ PJME/
 ### Quy ước git
 
 - Mỗi người làm trên nhánh riêng: `lstm` (Hồng Bảo), `xgboost` (Thanh Tùng). Gộp vào `main` qua pull request.
+- Việc chung có thể làm trên nhánh riêng theo chủ đề (ví dụ `eda`), và cũng gộp vào `main` qua pull request.
 - Không tự sửa code chung trong `src/` (trừ `src/pipelines/`) và `config/`. Nếu cần sửa thì đề xuất. Thanh Tùng chốt và cập nhật file này **trước khi** sửa code, rồi báo cho cả nhóm.
 - Code của LSTM đặt ở `src/pipelines/lstm_*.py`, notebook ở `notebooks/lstm_*.ipynb`. Hai người không cùng sửa một notebook.
 - Không commit file dữ liệu trong `data/02-preprocessed/`. Không thêm dòng Co-Authored-By vào commit message.
@@ -381,8 +457,15 @@ PJME/
 - [x] **Bước 3:** `make_samples`, `evaluate`, baseline và test (code xong ngày 30/11/2026). Trong đó:
   - [x] `make_samples` tự phát hiện và loại mẫu D = 10/12/2010 dựa vào cột `imputed` (mục 4.2).
   - [x] `evaluate` không tính các giờ có `imputed` khác 0 (mục 4.4).
-- [ ] Push và bàn giao cho Hồng Bảo (xem `docs/huong-dan-lam-viec.md`).
-- [ ] **Bước 4:** `notebooks/01_eda.ipynb`, làm song song với model (mục 6).
+- [x] Push code bước 1–3 lên `main` (30/11/2026).
+- [ ] Bàn giao cho Hồng Bảo (xem `docs/huong-dan-lam-viec.md`). Đánh dấu xong khi Bảo xác nhận đã nhận.
+- [x] **Bước 4:** `notebooks/01_eda.ipynb` (xong ngày 30/11/2026). Kết quả, danh sách ứng viên và 6 hình cho báo cáo đã được duyệt (mục 6).
+- [ ] Gộp nhánh `eda` vào `main` qua pull request.
+- [x] Kiểm tra quy tắc `is_holiday` và 7 cờ của B trên train: phù hợp, giữ nguyên cả hai (mục 4.3 và 5; chốt ngày 30/11/2026).
+- [x] Chốt ngày 30/11/2026: kế hoạch 6 cột ngày đặc biệt, không thêm cờ cần D+1 (mục 4.3); ngân sách 20 cấu hình, thứ tự ablation của A, bỏ nhóm EWMA và luật giữ nhóm cờ (mục 4.5); B dùng cột lịch theo cấu hình cuối của C (mục 5).
+- [x] Chốt ngày 30/11/2026 (bản 12): điều kiện 2 của luật giữ nhóm cờ dùng nhóm ngày đặc biệt, ablation của A làm cộng dồn (mục 4.5); "hôm qua là lễ" bật bất kể D có là lễ hay không, cột số ngày lễ giữ số nguyên và không scale (mục 4.3); cột lịch của B theo bảng ở mục 5, có `dayofyear`.
+- [ ] **Bước 5**, sau khi gộp nhánh `eda`: thêm 6 cột ngày đặc biệt vào `calendar_features` và nhóm metric ngày đặc biệt vào `evaluate`, trên cùng một nhánh. Duyệt kế hoạch (gồm tên cột) trước khi viết code. Xong thì báo Hồng Bảo. **Phải xong trước bước 2 của ablation của A.**
+- [ ] **Khi làm B** (sau khi chốt cấu hình cuối của C): tách danh sách cột lịch của B khỏi `XGB_CAL_COLS`, và thêm 7 cờ vào config và pipeline.
 - [x] Chốt quy tắc giờ có `imputed` khác 0: dùng đầy đủ khi train và early stopping, chỉ loại khi báo cáo metric, áp dụng cho cả hai model (mục 4.5; chốt ngày 30/11/2026).
 - [x] Chốt cách chọn cấu hình: theo `overall` MAPE trên val. Early stopping dùng loss của model trên val (mục 4.5; chốt ngày 30/11/2026).
 - [x] Chốt: thêm 7 cờ `is_holiday` của các ngày D−1 đến D−7 cho B, để B có cùng thông tin với LSTM (mục 5, phần B; chốt ngày 30/11/2026).
@@ -395,8 +478,8 @@ PJME/
 
 ## 10. Trạng thái hiện tại
 
-- Đã có dữ liệu gốc `data/01-raw/PJME_hourly.csv` (từ 30/11/2026). Đã xong bước 1 (`notebooks/00_data_audit.ipynb`), bước 2 và code của bước 3. Việc tiếp theo: push, bàn giao cho Hồng Bảo, rồi làm song song model và bước 4 (`notebooks/01_eda.ipynb`).
-- Code chung đã có: `config/settings.py`, `src/preprocess.py`, `src/calendar_features.py`, `src/make_samples.py`, `src/evaluate.py`, `entrypoint/run_preprocess.py`, `entrypoint/run_baseline.py` và test trong `tests/`. Chưa có code model.
+- Đã có dữ liệu gốc `data/01-raw/PJME_hourly.csv` (từ 30/11/2026). Đã xong bước 1 (`notebooks/00_data_audit.ipynb`), bước 2, code của bước 3 (đã push lên `main`) và bước 4 (`notebooks/01_eda.ipynb`, trên nhánh `eda`). Việc tiếp theo: gộp nhánh `eda` vào `main` rồi làm bước 5. Các việc còn lại, gồm bàn giao cho Hồng Bảo, xem mục 9.
+- Code chung đã có: `config/settings.py`, `src/preprocess.py`, `src/calendar_features.py`, `src/make_samples.py`, `src/evaluate.py`, `entrypoint/run_preprocess.py`, `entrypoint/run_baseline.py` và test trong `tests/`. Chưa có code model. `calendar_features` **chưa có** 6 cột ngày đặc biệt, `evaluate` **chưa có** nhóm metric ngày đặc biệt.
 - Đã có dự báo naive cho val và test trong `predictions/`. Mới chỉ xem metric trên val, **chưa tính metric trên test**. `FINAL_MODELS` đang trống.
 - File sạch không nằm trong git. Sau khi clone, chạy `python entrypoint/run_preprocess.py` để tạo. Report in SHA-256 của file sạch để hai máy đối chiếu.
 - Notebook `LSTM_PJME_dayahead.ipynb` (chưa đưa vào repo) được viết trước khi có file này, nên **chưa khớp các mục đã chốt**:
