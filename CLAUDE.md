@@ -8,9 +8,9 @@ Hướng dẫn cho coding agent khi làm việc trong repo này. Đọc file nà
 - Bài toán: tại cuối ngày D−1, dự báo 24 giá trị tải (MW) của ngày D. Input gồm 168 giờ quá khứ và thông tin lịch.
 - Các mô hình:
   - **Baseline:** seasonal naive (cùng giờ tuần trước).
-  - **A:** XGBoost + feature engineering (mô hình chính 1).
+  - **A:** XGBoost + feature engineering (mô hình chính 1). Bộ 5A trong docs là bộ khởi điểm, feature cuối được chốt bằng ablation trên val.
   - **C:** LSTM (mô hình chính 2).
-  - **B:** XGBoost-raw, dùng 168 giá trị tải thô, lịch dạng thô của giờ đích và 7 cờ `is_holiday` của các ngày D−1 đến D−7, không có feature tự thiết kế (ablation, làm sau).
+  - **B:** XGBoost-raw, dùng 168 giá trị tải thô, đúng các cột lịch mà cấu hình cuối của C dùng (ở dạng thô, luôn giữ `hour` của giờ đích) và 7 cờ `is_holiday` của các ngày D−1 đến D−7, không có feature tự thiết kế (ablation, chỉ tune sau khi chốt C).
 
 ## Phân công
 
@@ -36,15 +36,19 @@ Hướng dẫn cho coding agent khi làm việc trong repo này. Đọc file nà
 - **Tiền xử lý (mục 4.1):** sort → trừ 1 giờ cho index (dữ liệu gốc kiểu hour-ending) → gộp mốc trùng bằng trung bình → reindex và nội suy mốc thiếu. **Không sửa giá trị giai đoạn Sandy**, chỉ đánh dấu bằng hai mốc **đã chốt** (nhãn đã trừ 1 giờ), đặt trong `config/settings.py`: `SANDY_START = 2012-10-29 00:00`, `SANDY_END = 2012-11-02 23:00`. Hai gai đơn lẻ năm 2002 (mục 2) cũng giữ nguyên giá trị. File sạch là `PJME_clean.csv`, có cột `imputed` (0 = gốc, 1 = nội suy, 2 = gộp trung bình). Cột này **không dùng làm feature**.
 - **Split theo ngày D (mục 4.2):** Train đến 31/12/2015 · Val 2016 · Test 01/01/2017 → 02/08/2018. Loại các mẫu chạm giai đoạn Sandy khỏi tập train: 12 ngày D, từ 29/10 đến 09/11/2012. Loại thêm ngày D bị rò rỉ qua nội suy ở mọi tập, được phát hiện tự động từ cột `imputed`; trong dữ liệu chỉ có D = 10/12/2010. Số ngày còn lại: train 5.093, val 366, test 579. Lấy danh sách ngày từ `get_target_days`, không tự tính.
 - **Input chung (mục 4.3):** cửa sổ 168 giờ kết thúc lúc 23:00 ngày D−1, cộng feature lịch từ module `calendar_features`.
-- **XGBoost:** không dùng lag < 24 giờ, không dùng `lag_364`, rolling chỉ tính đến hết ngày D−1.
+- **XGBoost:** không dùng lag < 24 giờ, không dùng `lag_364`, rolling chỉ tính đến hết ngày D−1. Nếu biến đổi target thì phải đổi dự báo về MW trước khi tạo file dự báo và đánh giá.
 - **Feature lịch:** chỉ chọn cột theo tên trong config, không tự biến đổi. `is_holiday = 1` nếu là ngày lễ thật **hoặc** ngày nghỉ bù, cả hai chỉ lấy từ các quy tắc của `USFederalHolidayCalendar`.
-- **Thứ tự thực hiện (mục 6):** (1) 00_data_audit → (2) config/preprocess/calendar_features → (3) make_samples/evaluate/baseline, rồi bàn giao → (4) 01_eda, làm song song với model. Notebook 01 chỉ dùng train để chọn feature và model, kiểm tra ngoại suy bằng val. Phần có test chỉ làm sau khi mở test. Biểu đồ theo giờ, thứ hay ngày lễ chỉ được vẽ trên chuỗi sạch, không vẽ trên dữ liệu gốc.
+- **6 cột ngày đặc biệt (mục 4.3): đã chốt kế hoạch, CHƯA CÀI ĐẶT.** Đó là: hôm qua là lễ, sau Lễ Tạ ơn, 24/12, 26–31/12, lễ lớn, số ngày lễ trong D−1…D−7. Các cột sẽ được thêm vào `calendar_features` ở bước 5, sau khi gộp nhánh `eda`. Đây là cột chung: A thử trong ablation, C được quyền dùng qua `X_day`, B theo C. **Không model nào tự tạo cờ riêng, và không thêm cờ cần lịch D+1.**
+- **Thứ tự thực hiện (mục 6):** (1) 00_data_audit → (2) config/preprocess/calendar_features → (3) make_samples/evaluate/baseline, rồi bàn giao → (4) 01_eda, làm song song với model → (5) thêm 6 cột ngày đặc biệt vào `calendar_features`, sau khi gộp nhánh `eda`. Notebook 01 chỉ dùng train để tìm feature **ứng viên**, không chốt feature; kiểm tra ngoại suy bằng val. Phần có test chỉ làm sau khi mở test. Biểu đồ theo giờ, thứ hay ngày lễ chỉ được vẽ trên chuỗi sạch, không vẽ trên dữ liệu gốc.
 - **Đánh giá (mục 4.4):** metric tính trên MW (MAPE là chính, kèm MAE, RMSE), qua hàm `evaluate` chung. Không tính các giờ có `imputed` khác 0.
 - **Thực nghiệm (mục 4.5):**
   - Chỉ tune trên val. Không chạm vào test trước khi chốt model.
   - **Chặn test:** chỉ tính metric trên test qua `evaluate`, không tự tính. Phải chốt cả `xgb`, `xgb-raw` và `lstm` trong `FINAL_MODELS` trước. Không tự thêm cấu hình vào `FINAL_MODELS` và không truyền `allow_test=True`, trừ khi người dùng yêu cầu rõ ràng.
   - Chọn cấu hình theo `overall` MAPE trên val. Early stopping dùng loss của model trên val. Giờ có `imputed` khác 0 vẫn dùng khi train và early stopping.
   - Ghi kết quả bằng `log_result` vào `results/<model>.csv`, chỉ thêm dòng.
+  - **Ngân sách: 20 cấu hình cho mỗi model (A, B, C)**, tính cả ablation feature (gồm cấu hình mốc), tune tham số và loss. Chạy lại cùng cấu hình với seed khác thì không tính thêm.
+  - **Ablation của A**, theo thứ tự: target `y / M(1)` → nhóm 6 cột ngày đặc biệt → nhóm xu hướng → bỏ `lag_168`. Không thử nhóm EWMA.
+  - **Luật giữ nhóm 6 cột của A** (đặt trước): thử cả nhóm cùng lúc. Chỉ giữ nếu trên val `overall` MAPE không tăng **và** MAPE nhóm ngày lễ giảm. Trước khi chạy ablation, xem các điểm cần làm rõ ở mục 9.
   - Không retrain trên train+val. Early stopping trên val.
   - Seed: khi tune chạy 1 seed (42). Cấu hình cuối của LSTM chạy 3 seed (42, 43, 44).
 
@@ -58,7 +62,7 @@ docs/                   # Tài liệu của nhóm (nguồn sự thật)
 entrypoint/             # Script chạy từ dòng lệnh
 notebooks/              # Gọi lại code trong src/, không viết lại
   00_data_audit.ipynb   # Kiểm tra dữ liệu gốc → bằng chứng cho tiền xử lý
-  01_eda.ipynb          # EDA trên chuỗi sạch → bằng chứng cho feature/model
+  01_eda.ipynb          # EDA trên chuỗi sạch → feature ứng viên kèm bằng chứng
 src/                    # Code chung: preprocess, calendar_features, make_samples, evaluate
 src/pipelines/          # Pipeline train/predict của từng model
 tests/                  # Kiểm tra cho code chung
@@ -84,6 +88,7 @@ results/figures/        # Biểu đồ cho báo cáo
 - Mọi con số về dữ liệu đưa vào báo cáo phải lấy từ code của nhóm, không lấy từ trí nhớ hay nguồn ngoài.
 - Khi bị chỉ ra sai: thừa nhận và sửa đúng chỗ.
 - Không thêm dòng Co-Authored-By vào commit message.
+- Nhánh git: `xgboost` (Thanh Tùng), `lstm` (Hồng Bảo). Việc chung có thể làm trên nhánh riêng theo chủ đề (ví dụ `eda`). Gộp vào `main` qua pull request.
 - Khi nhóm đã đồng ý thay đổi một quyết định: cập nhật `docs/ke-hoach-thuc-nghiem.md` trước (ghi ngày ở đầu file), cập nhật phần tóm tắt ở file này nếu liên quan, rồi mới sửa code.
 
 ## Trạng thái
@@ -94,5 +99,7 @@ results/figures/        # Biểu đồ cho báo cáo
   - Tạo file sạch: `python entrypoint/run_preprocess.py` (file này không nằm trong git). Chạy test: `python -m pytest`.
   - Report của `preprocess` khớp với notebook 00. Notebook 00 đã chạy lại bằng code chung và ra cùng mốc Sandy. Đoạn xử lý tạm cũ chỉ còn trong một ô đối chiếu, **không dùng lại ở nơi khác**.
 - **Đã xong code bước 3** (30/11/2026): `src/make_samples.py`, `src/evaluate.py`, `entrypoint/run_baseline.py` và test. Tạo lại dự báo naive: `python entrypoint/run_baseline.py` (chỉ in metric trên val). **Chưa tính metric trên test**, `FINAL_MODELS` đang trống.
-- Chưa có code model.
-- Việc tiếp theo: **push và bàn giao cho Hồng Bảo**, rồi làm song song model và **bước 4, `notebooks/01_eda.ipynb`** (xem mục 6 và 9 trong `docs/ke-hoach-thuc-nghiem.md`).
+  - Code bước 1–3 đã push lên `main`. Việc bàn giao cho Hồng Bảo đang chờ Bảo xác nhận.
+- **Đã xong bước 4** (30/11/2026): `notebooks/01_eda.ipynb` (nhánh `eda`) và 13 hình `results/figures/01_*.png`. Kết quả, danh sách ứng viên và 6 hình cho báo cáo đã được duyệt. Mục 5.2 của notebook là đề xuất trước khi chốt; kế hoạch ablation chính thức ở mục 4.5 của docs.
+- Chưa có code model. `calendar_features` chưa có 6 cột ngày đặc biệt.
+- Việc tiếp theo: **gộp nhánh `eda` vào `main` qua pull request, rồi làm bước 5** (xem mục 4.3, 6 và 9 trong `docs/ke-hoach-thuc-nghiem.md`).
