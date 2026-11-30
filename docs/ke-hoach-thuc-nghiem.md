@@ -1,6 +1,6 @@
 # Kế hoạch thực nghiệm và các thống nhất — Đồ án CS114: Dự báo phụ tải điện PJME
 
-> Cập nhật: 30/11/2026 (bản 9 — đổi quy tắc `is_holiday`, thêm cột `imputed` và định dạng file sạch, loại mẫu D = 10/12/2010, metric bỏ các giờ có `imputed` khác 0, model B dùng lịch dạng thô; bản 8 — làm rõ cách fit scaler của LSTM, sửa lý do không dùng MinMaxScaler, thêm quy tắc scale `y` (chờ Hồng Bảo xác nhận); bản 7 — chốt mốc Sandy, thêm kết quả notebook 00; bản 6 — thêm phân công). Đây là **nguồn sự thật** cho mọi quyết định của nhóm. Các mục ghi **[ĐÃ CHỐT]** không được tự ý thay đổi. Muốn đổi thì nhóm thống nhất trước, cập nhật file này, rồi mới sửa code.
+> Cập nhật: 30/11/2026 (bản 10 — đổi thứ tự bước 3 và 4, quy tắc loại ngày tổng quát và số ngày từng tập, tên file dự báo, quy tắc ngày cao điểm, cơ chế chặn test, mỗi model một file kết quả, quy ước git; chốt quy tắc scale `y`, giờ imputed khi train, cách chọn cấu hình và 7 cờ ngày lễ của B; bản 9 — đổi quy tắc `is_holiday`, thêm cột `imputed` và định dạng file sạch, loại mẫu D = 10/12/2010, metric bỏ các giờ có `imputed` khác 0, model B dùng lịch dạng thô; bản 8 — làm rõ cách fit scaler của LSTM, sửa lý do không dùng MinMaxScaler, thêm quy tắc scale `y`; bản 7 — chốt mốc Sandy, thêm kết quả notebook 00; bản 6 — thêm phân công). Đây là **nguồn sự thật** cho mọi quyết định của nhóm. Các mục ghi **[ĐÃ CHỐT]** không được tự ý thay đổi. Muốn đổi thì nhóm thống nhất trước, cập nhật file này, rồi mới sửa code.
 
 ## 1. Bối cảnh
 
@@ -12,7 +12,7 @@
 
 | Thành viên | Phụ trách |
 |---|---|
-| **Thanh Tùng** | Bước 1–4 ở mục 6: notebook 00, code chung, notebook 01, baseline. Model **A (XGBoost + feature)** và **B (XGBoost-raw)** |
+| **Thanh Tùng** | Bước 1–4 ở mục 6: notebook 00, code chung (gồm baseline), notebook 01. Model **A (XGBoost + feature)** và **B (XGBoost-raw)** |
 | **Hồng Bảo** | Model **C (LSTM)**, bao gồm sửa notebook LSTM cũ cho khớp các mục đã chốt (mục 10) |
 
 - Code chung trong `src/` do Thanh Tùng phụ trách. Khi thay đổi code chung, phải báo cho cả nhóm, vì cả hai model đều dùng.
@@ -133,10 +133,20 @@ Kết quả là 1 file sạch: `data/02-preprocessed/PJME_clean.csv`. Không ai 
 - Phần input 168 giờ của các ngày đầu tập val và test được lấy từ giai đoạn liền trước. Điều này hợp lệ vì phần đó chỉ là input, không phải nhãn.
 - Ngày train đầu tiên là ngày đầu có đủ 7 ngày quá khứ, tức **08/01/2002**.
 - **Loại mẫu Sandy:** bỏ khỏi tập train mọi mẫu có ngày D *hoặc* cửa sổ input 168 giờ giao với khoảng [`SANDY_START`, `SANDY_END`]. Tức là các ngày D từ ngày của `SANDY_START` đến ngày của `SANDY_END` + 7 ngày. Với mốc đã chốt, **12 ngày D bị loại: từ 29/10/2012 đến 09/11/2012** (tính cả hai đầu). Áp dụng cho cả A, B, C và baseline.
-- **Loại mẫu D = 10/12/2010** (làm ở bước 4). Giờ 09/12/2010 23:00 là giờ cuối của cửa sổ input. Giá trị giờ này được nội suy từ giờ 22:00 cùng ngày và **00:00 ngày 10/12/2010**, tức là dùng giá trị cần dự báo (rò rỉ dữ liệu).
-  - **Quy tắc dựa vào cột `imputed`:** loại ngày D nếu giờ 23:00 ngày D−1 có `imputed = 1`. Trong dữ liệu chỉ có D = 10/12/2010 thỏa điều kiện này.
+- **Loại mẫu bị rò rỉ qua nội suy** (áp dụng cho **mọi tập**). Trong dữ liệu chỉ có **D = 10/12/2010**. Giờ 09/12/2010 23:00 là giờ cuối của cửa sổ input. Giá trị giờ này được nội suy từ giờ 22:00 cùng ngày và **00:00 ngày 10/12/2010**, tức là dùng giá trị cần dự báo (rò rỉ dữ liệu).
+  - **Quy tắc dựa vào cột `imputed`:** với mỗi giờ `t` có `imputed = 1`, gọi `a` là giờ đầu tiên sau `t` có `imputed` khác 1, tức là giờ bên phải được dùng để nội suy. Loại ngày D nếu cửa sổ input chứa `t` và **`t` < 00:00 ngày D ≤ `a`**. Quy tắc này đúng cả khi đoạn thiếu dài hơn 1 giờ. Ngày bị loại được phát hiện tự động, không hard-code.
   - Vẫn giữ giá trị nội suy. Các ngày D từ 11/12/2010 không bị loại, vì khi đó 00:00 ngày 10/12/2010 đã là quá khứ.
   - Đây là mẫu thứ 13 bị loại khỏi train, ngoài 12 ngày D của Sandy. Áp dụng cho cả A, B, C và baseline.
+- **Ngày D hợp lệ** khi có đủ cửa sổ input (từ 00:00 ngày D−7 đến 23:00 ngày D−1) và đủ 24 giờ của ngày D. Danh sách ngày lấy từ `get_target_days` trong `src/make_samples.py`.
+- **Số ngày D của từng tập:**
+
+  | Tập | Ban đầu | Bị loại | Còn lại |
+  |---|---|---|---|
+  | Train (từ 08/01/2002) | 5.106 | 13 (12 ngày Sandy, 1 ngày rò rỉ qua nội suy) | **5.093** |
+  | Val | 366 | 0 | **366** |
+  | Test | 579 | 0 | **579** |
+
+  Các ngày 01–07/01/2002 nằm trước ngày train đầu tiên nên không tính là bị loại.
 - Các mốc split và mốc Sandy đặt trong `config/`, không hard-code trong notebook.
 
 ### 4.3 Thông tin đầu vào [ĐÃ CHỐT]
@@ -175,23 +185,37 @@ Kết quả là 1 file sạch: `data/02-preprocessed/PJME_clean.csv`. Không ai 
 ### 4.4 Đánh giá (code chung)
 
 - Metric tính trên MW (LSTM phải inverse-transform trước): **MAPE** (chính), MAE, RMSE.
-- **Metric không tính các giờ có `imputed` khác 0** (làm ở bước 4), vì đó không phải số đo gốc của một giờ. File dự báo vẫn phải có đủ các giờ này; hàm evaluate sẽ bỏ chúng khi tính. Theo nhãn đã trừ 1 giờ, các giờ này là:
+- **Metric không tính các giờ có `imputed` khác 0**, vì đó không phải số đo gốc của một giờ. File dự báo vẫn phải có đủ các giờ này; hàm evaluate sẽ bỏ chúng khi tính. Theo nhãn đã trừ 1 giờ, các giờ này là:
   - **Val (2 giờ):** 13/03/2016 02:00 (nội suy), 06/11/2016 01:00 (gộp trung bình).
   - **Test (3 giờ):** 12/03/2017 02:00 và 11/03/2018 02:00 (nội suy), 05/11/2017 01:00 (gộp trung bình).
-- File dự báo: `predictions/<model>[_seed<k>].csv`, gồm các cột `datetime, y_true, y_pred`, phủ đúng tập ngày đánh giá.
-- Hàm evaluate chung trả về:
-  - Metric tổng trên cả tập test.
-  - **MAPE riêng năm 2017.** Năm này đủ 12 tháng nên không bị lệch mùa. Tập test 19 tháng có tháng 1–7 xuất hiện 2 lần, nên MAPE tổng bị lệch về nửa đầu năm.
+- **File dự báo:** `predictions/<model>_<split>[_seed<k>].csv`, ví dụ `naive_val.csv`, `lstm_test_seed42.csv`.
+  - `<model>` là một trong `naive`, `xgb` (A), `xgb-raw` (B), `lstm` (C). `<split>` là `val` hoặc `test`.
+  - Gồm các cột `datetime, y_true, y_pred` (MW), có đủ 24 giờ của mọi ngày trong tập. Mọi model tạo bảng này bằng `to_predictions`, rồi ghi bằng `save_predictions`.
+- **`check_predictions` báo lỗi khi:** sai cột; nhãn thời gian bị trùng, thiếu hoặc thừa; có NaN hoặc vô cực; `y_true` khác file sạch; có `y_pred` ngoài khoảng **5.000–100.000 MW**. Khoảng này dùng để bắt lỗi quên inverse-transform. Khoảng được chọn dựa trên train (14.544–62.009 MW), không dựa vào test. Nó không bắt được lỗi dùng sai scaler nếu kết quả vẫn nằm trong khoảng.
+- Công thức: MAPE = mean(|y − ŷ| / y) × 100. Metric của mỗi nhóm tính trên tất cả các giờ của nhóm, không lấy trung bình metric của từng ngày.
+- Hàm `evaluate` chung kiểm tra bảng dự báo bằng `check_predictions`, rồi trả về:
+  - Metric tổng trên cả tập được đánh giá (`overall`).
+  - **Metric riêng năm 2017** (chỉ với test). Trong báo cáo dùng MAPE. Năm này đủ 12 tháng nên không bị lệch mùa. Tập test 19 tháng có tháng 1–7 xuất hiện 2 lần, nên MAPE tổng bị lệch về nửa đầu năm.
   - Metric theo giờ trong ngày (0–23, theo nhãn đã trừ 1 giờ).
   - Metric theo mùa, gom theo **tháng, không theo năm**: DJF = {12, 1, 2}, MAM = {3, 4, 5}, JJA = {6, 7, 8}, SON = {9, 10, 11}.
   - Metric trên ngày lễ và ngày thường.
-  - Metric trên **ngày cao điểm**, tức 5% *số ngày* có tải đỉnh ngày (max của 24 giờ thực tế) cao nhất trong tập đánh giá. Metric tính trên cả 24 giờ của các ngày đó.
+  - Metric trên **ngày cao điểm**, tức 5% *số ngày* có tải đỉnh ngày cao nhất trong tập đánh giá.
+    - Tải đỉnh ngày là max của `y_true` trên các giờ có `imputed = 0`.
+    - **Quy tắc làm tròn:** chọn `ceil(5% × số ngày)`, tức 19 ngày với val và 29 ngày với test. Nếu tải đỉnh bằng nhau thì chọn ngày sớm hơn.
+    - Metric tính trên cả 24 giờ của các ngày đó, trừ các giờ có `imputed` khác 0.
 - Baseline seasonal naive (ŷ = tải cùng giờ 7 ngày trước) do code chung tạo.
 
 ### 4.5 Quy ước thực nghiệm [ĐÃ CHỐT]
 
 - Chỉ tune trên validation. Không xem kết quả test cho đến khi chốt model.
 - Không retrain trên train+val. Model cuối là model train trên train, **early stopping trên val**. Áp dụng cho cả XGBoost và LSTM.
+- **Chọn cấu hình** theo `overall` MAPE trên val (không tính các giờ có `imputed` khác 0). **Early stopping** dùng loss của model trên val.
+- **Giờ có `imputed` khác 0** được dùng đầy đủ khi train và early stopping, chỉ bị loại khi báo cáo metric. Áp dụng cho cả hai model.
+- **Chặn test:** chỉ tính metric trên test qua `evaluate`, không tự tính bằng cách khác. `evaluate` báo lỗi trước khi tính metric trên test, trừ khi đủ hai điều kiện:
+  1. Khi gọi hàm, truyền `allow_test=True` và `model`.
+  2. `FINAL_MODELS` trong config đã có cấu hình của **cả `xgb`, `xgb-raw` và `lstm`** (`TEST_GATE_MODELS`), tức là đã chốt A, B, C. `naive` không có gì để tune nên không cần chốt.
+
+  Chốt model nào thì ghi cấu hình vào `FINAL_MODELS` và commit, để git lưu thời điểm chốt. Không đổi cấu hình sau khi đã xem test. Cơ chế này chỉ ngăn nhầm lẫn, không ngăn được việc cố tình tự tính.
 - **Loss là một cấu hình được tune trên val**, cho cả hai model. XGBoost chọn giữa `reg:squarederror` và `reg:absoluteerror`, LSTM chọn giữa MSE và MAE. Ghi rõ lựa chọn cuối.
 - **Ngân sách tune:** ghi dải tham số đã thử và **số cấu hình đã thử** (đếm theo cấu hình, không đếm theo số lần train) cho **A, B và C**. Ba model nên có số cấu hình tương đương.
 - **Seed:**
@@ -200,7 +224,13 @@ Kết quả là 1 file sạch: `data/02-preprocessed/PJME_clean.csv`. Không ai 
   - Cấu hình cuối: LSTM chạy **3 seed (42, 43, 44)**, báo cáo mean ± std.
   - XGBoost chạy 1 seed (42) nếu `subsample = colsample_bytree = 1`. Nếu dùng subsampling thì áp dụng quy tắc giống LSTM.
 - `requirements.txt` chung, cố định phiên bản. Đường dẫn dữ liệu đặt trong `config/` để chạy được cả local lẫn Kaggle.
-- Ghi kết quả vào `results/results.csv`, gồm các cột: model, config, loss, seed, số cấu hình đã thử, MAPE/MAE/RMSE trên val và test, MAPE năm 2017, thời gian train, phần cứng.
+- **Ghi kết quả:** mỗi model một file `results/<model>.csv`, dùng `log_result`. Không dùng một file chung, để tránh conflict khi gộp nhánh.
+  - Mọi file có cùng các cột (`RESULT_COLS` trong config): thời điểm chạy (UTC), git commit, model, config, loss, seed, số cấu hình đã thử, MAPE/MAE/RMSE trên val và test, MAPE năm 2017, thời gian train (giây), phần cứng.
+  - **Cột `config`** gồm mọi tham số đã tune, **kể cả `loss`**, và không gồm seed. Cấu hình trong `FINAL_MODELS` cũng ghi như vậy, nên khi so cấu hình đã chốt thì so được cả loss. `log_result` báo lỗi nếu `loss` trong `config` khác tham số `loss`.
+  - **Chỉ thêm dòng, không sửa dòng cũ.** Mỗi seed một dòng. Khi tune thì để trống các cột test. Sau khi mở test, thêm dòng mới có cả val và test; cấu hình phải giống hệt `FINAL_MODELS`.
+  - Git commit có thêm `-dirty` nếu còn thay đổi chưa commit (không tính `results/` và `predictions/`). Nếu không đọc được git (ví dụ trên Kaggle), đặt biến môi trường `PJME_GIT_COMMIT`. Nếu không đặt, hàm ghi `unknown` và cảnh báo.
+  - Khi làm báo cáo, gộp các file bằng `load_all_results`. Mean ± std của các seed tính ở bước này.
+  - Naive chỉ được ghi sau khi mở test, khi đã có metric cả val và test.
 
 ## 5. Mô hình
 
@@ -209,7 +239,7 @@ Kết quả là 1 file sạch: `data/02-preprocessed/PJME_clean.csv`. Không ai 
 | Baseline | Seasonal naive | Tải tuần trước | Mốc tham chiếu (bắt buộc) |
 | A | XGBoost + feature | Feature tự thiết kế | Mô hình chính 1 |
 | C | LSTM | Chuỗi 168 giờ + lịch | Mô hình chính 2 |
-| B | XGBoost-raw | 168 giá trị tải thô + lịch **dạng thô** của giờ đích, không có feature tự thiết kế | Ablation, làm sau |
+| B | XGBoost-raw | 168 giá trị tải thô + lịch **dạng thô** của giờ đích + 7 cờ `is_holiday` của các ngày D−1 đến D−7, không có feature tự thiết kế | Ablation, làm sau |
 
 ### A. XGBoost (thiết kế ban đầu)
 
@@ -233,48 +263,48 @@ Kết quả là 1 file sạch: `data/02-preprocessed/PJME_clean.csv`. Không ai 
   - **Chỉ áp dụng cho cột tải.** Feature lịch giữ nguyên, vì đã nằm trong [-1, 1] hoặc là cờ 0/1, và mục 4.3 không cho tự biến đổi feature lịch.
   - **Dữ liệu để fit:** mọi giờ có nhãn ≤ 31/12/2015 23:00 (nhãn đã trừ 1 giờ), **trừ** các giờ trong [`SANDY_START`, `SANDY_END`], tức 120 giờ từ 29/10/2012 00:00 đến 02/11/2012 23:00.
   - Các giờ của những ngày D bị loại nhưng nằm ngoài khoảng Sandy (03/11–09/11/2012) **vẫn được dùng để fit scaler** vì nằm ngoài khoảng [`SANDY_START`, `SANDY_END`] đã chốt.
-  - `y` dùng cùng scaler với cột tải trong `X_seq`; dự báo phải inverse-transform về MW trước khi tính metric (mục 4.4). **(chờ Hồng Bảo xác nhận)**
+  - `y` dùng cùng scaler với cột tải trong `X_seq`; dự báo phải inverse-transform về MW trước khi tạo file dự báo và tính metric (mục 4.4).
   - Không dùng MinMaxScaler, vì MinMaxScaler phụ thuộc vào đúng 2 giá trị cực trị nên nhạy với đỉnh hiếm (62.009 MW tháng 08/2006). StandardScaler ổn định hơn. Lựa chọn scaler không phải yếu tố quyết định kết quả (nhận định khi thiết kế, chưa kiểm chứng bằng thực nghiệm).
 - Lưu lại `X_seq`, `X_day`, `y`. B không dùng trực tiếp các mảng này, vì B dùng tải chưa scale và lịch dạng thô.
 
 ### B. XGBoost-raw (làm trước khi viết phần phân tích)
 
-- Input: 168 giá trị tải thô trong cửa sổ, và lịch **dạng thô** của giờ đích (các cột dạng thô ở mục 4.3, đã gồm lịch ngày D và giờ đích `hour`). B dùng cùng nguồn thông tin với LSTM (168 giờ quá khứ + lịch), nhưng lịch ở dạng thô thay vì sin/cos. B không có feature tự thiết kế.
+- Input: 168 giá trị tải thô trong cửa sổ, và lịch **dạng thô** của giờ đích (các cột dạng thô ở mục 4.3, đã gồm lịch ngày D và giờ đích `hour`), **cộng 7 cờ `is_holiday` của các ngày D−1 đến D−7** (chốt ngày 30/11/2026). Các cờ này lấy từ `calendar_features`. Chúng cần có vì `X_seq` của LSTM cũng chứa cờ ngày lễ của 168 giờ quá khứ. B dùng cùng nguồn thông tin với LSTM (168 giờ quá khứ + lịch), nhưng lịch ở dạng thô thay vì sin/cos. B không có feature tự thiết kế.
 - Tune với ngân sách tương đương A.
 - Cách đọc kết quả:
   - A so với B cho thấy tác động của feature engineering.
   - B so với C cho thấy tác động của loại model.
 
-## 6. Code chung (viết trước khi tách việc)
+## 6. Code chung (viết trước khi bàn giao)
 
 | Module | Input | Output |
 |---|---|---|
 | `preprocess` | `data/01-raw/PJME_hourly.csv` | `data/02-preprocessed/PJME_clean.csv`, gồm cả cột `imputed` (mục 4.1), và report |
 | `calendar_features` | DatetimeIndex | DataFrame feature lịch, cả dạng thô lẫn sin/cos (mục 4.3) |
 | Config | — | Mốc split, mốc Sandy, đường dẫn, seed, danh sách cột feature của từng model |
-| `make_samples` (gợi ý) | Chuỗi sạch + config | Danh sách ngày D hợp lệ theo từng tập (đã loại Sandy và D = 10/12/2010) |
-| `evaluate` + seasonal naive | `predictions/*.csv` | Bảng metric theo mục 4.4 |
+| `make_samples` | Bảng sạch + config | Ngày D hợp lệ của từng tập và bảng ngày bị loại (mục 4.2); cửa sổ `X_raw`, `y` kèm nhãn thời gian; bảng dự báo |
+| `evaluate` (gồm seasonal naive) | Bảng sạch + bảng dự báo | File dự báo, bảng metric (mục 4.4), file kết quả (mục 4.5) |
 
 ### Thứ tự thực hiện
 
 1. **`notebooks/00_data_audit.ipynb`** trên dữ liệu gốc. Đưa ra bằng chứng cho từng bước tiền xử lý (bảng ở mục 4.1) và chốt mốc Sandy. Làm được ngay vì chỉ đọc file, không cần code chung.
 2. **`config`, `preprocess`, `calendar_features`, `requirements.txt`.** Report của `preprocess` phải in lại đúng các con số trong notebook 00.
-3. **`notebooks/01_eda.ipynb`** trên chuỗi sạch (đã trừ 1 giờ), dùng `calendar_features`. Đưa ra bằng chứng cho lựa chọn feature và model.
-4. **`make_samples`, `evaluate`, baseline.**
-
-Sau bước 4 mới tách việc làm model A và C.
+3. **`make_samples`, `evaluate`, baseline.** Xong bước này thì push và bàn giao cho Hồng Bảo, rồi tách việc làm model A và C.
+4. **`notebooks/01_eda.ipynb`** trên chuỗi sạch (đã trừ 1 giờ), dùng `calendar_features`. Đưa ra bằng chứng cho lựa chọn feature và model. Bước này làm **song song với việc làm model**.
 
 ### Notebook EDA (`01_eda.ipynb`): mỗi biểu đồ gắn với một quyết định
 
 | Biểu đồ | Dùng để |
 |---|---|
-| Toàn chuỗi; trung bình theo năm | Xu hướng dài hạn. XGBoost không ngoại suy được, nên cần biết mức tải của tập test có nằm ngoài khoảng đã thấy khi train không |
+| Toàn chuỗi; trung bình theo năm | Xu hướng dài hạn. XGBoost không ngoại suy được, nên cần biết mức tải của **val** có nằm ngoài khoảng đã thấy khi train không. Trước khi mở test, "toàn chuỗi" chỉ gồm train và val |
 | Boxplot theo giờ, thứ, tháng | Lý do dùng feature lịch |
 | ACF | Lý do chọn lag 24 và lag 168 |
 | Ngày lễ so với ngày thường | Lý do có `is_holiday` |
 | Histogram | Phân phối giá trị |
 
 Không vẽ biểu đồ theo giờ, thứ hay ngày lễ trên dữ liệu gốc, vì nhãn gốc lệch 1 giờ.
+
+**Tránh rò rỉ dữ liệu:** vì làm song song với model, notebook 01 **chỉ dùng train để chọn feature và model**. Phần kiểm tra ngoại suy so **val** với train. Mọi phần có test chỉ làm **sau khi mở test** (mục 4.5).
 
 ## 7. Cấu trúc repo
 
@@ -289,7 +319,7 @@ PJME/
 ├── data/
 │   ├── 01-raw/              # PJME_hourly.csv gốc (không sửa)
 │   └── 02-preprocessed/     # Chuỗi sạch do preprocess tạo
-├── docs/                    # Tài liệu của nhóm (file này)
+├── docs/                    # Tài liệu của nhóm: file này (nguồn sự thật) và huong-dan-lam-viec.md
 ├── entrypoint/              # Script chạy từ dòng lệnh
 ├── notebooks/               # Gọi lại code trong src/, không viết lại
 │   ├── 00_data_audit.ipynb  # Kiểm tra dữ liệu gốc → bằng chứng cho tiền xử lý
@@ -297,11 +327,18 @@ PJME/
 ├── src/                     # Code chung: preprocess, calendar_features, make_samples, evaluate
 │   └── pipelines/           # Pipeline train/predict của từng model
 ├── tests/                   # Kiểm tra cho code chung
-├── predictions/             # <model>[_seed<k>].csv
+├── predictions/             # <model>_<split>[_seed<k>].csv
 └── results/
-    ├── results.csv          # Bảng kết quả chung
+    ├── <model>.csv          # Kết quả của từng model (cùng bộ cột)
     └── figures/             # Biểu đồ cho báo cáo
 ```
+
+### Quy ước git
+
+- Mỗi người làm trên nhánh riêng: `lstm` (Hồng Bảo), `xgboost` (Thanh Tùng). Gộp vào `main` qua pull request.
+- Không tự sửa code chung trong `src/` (trừ `src/pipelines/`) và `config/`. Nếu cần sửa thì đề xuất. Thanh Tùng chốt và cập nhật file này **trước khi** sửa code, rồi báo cho cả nhóm.
+- Code của LSTM đặt ở `src/pipelines/lstm_*.py`, notebook ở `notebooks/lstm_*.ipynb`. Hai người không cùng sửa một notebook.
+- Không commit file dữ liệu trong `data/02-preprocessed/`. Không thêm dòng Co-Authored-By vào commit message.
 
 ## 8. Báo cáo
 
@@ -340,24 +377,27 @@ PJME/
 - [x] **Bước 2:** `config`, `preprocess`, `calendar_features`, `requirements.txt` và test (xong ngày 30/11/2026).
 - [x] Chạy lại notebook 00 bằng chuỗi từ `preprocess` và hằng số từ `config/`: ra cùng mốc Sandy. Chuỗi tạm trước đây và chuỗi từ `preprocess` giống hệt nhau (122.712 giờ train).
 - [x] Quy tắc ngày nghỉ bù: `is_holiday = 1` cho cả ngày lễ thật và ngày nghỉ bù (mục 4.3).
-- [ ] Chốt phiên bản trong `requirements.txt` theo Kaggle. Phiên bản hiện tại là tạm thời, theo máy local (Python 3.13). Hồng Bảo kiểm tra trên Kaggle rồi báo lại.
-- [ ] **Bước 3:** `notebooks/01_eda.ipynb`.
-- [ ] **Bước 4:** `make_samples`, `evaluate`, baseline. Trong đó:
-  - [ ] `make_samples` loại mẫu D = 10/12/2010 dựa vào cột `imputed`, vì giờ 09/12/2010 23:00 được nội suy từ 00:00 ngày D (mục 4.2).
-  - [ ] `evaluate` không tính các giờ có `imputed` khác 0 (mục 4.4).
-- [ ] **Chốt trước khi train:** các giờ có `imputed` khác 0 chỉ bị loại khi báo cáo metric. Loss khi train và early stopping vẫn dùng đầy đủ các giờ. Áp dụng cho cả hai model.
-- [ ] **Chốt trước khi làm B:** thêm 7 cờ `is_holiday` của các ngày D−1 đến D−7 cho B, để B có cùng thông tin với LSTM.
+- [ ] **Việc cần kiểm tra** (không phải chờ quyết định): phiên bản thư viện trên Kaggle. `requirements.txt` hiện là bản tạm thời, theo máy local (Python 3.13). Hồng Bảo chạy lệnh kiểm tra trên Kaggle rồi báo lại để cập nhật file.
+- [x] **Bước 3:** `make_samples`, `evaluate`, baseline và test (code xong ngày 30/11/2026). Trong đó:
+  - [x] `make_samples` tự phát hiện và loại mẫu D = 10/12/2010 dựa vào cột `imputed` (mục 4.2).
+  - [x] `evaluate` không tính các giờ có `imputed` khác 0 (mục 4.4).
+- [ ] Push và bàn giao cho Hồng Bảo (xem `docs/huong-dan-lam-viec.md`).
+- [ ] **Bước 4:** `notebooks/01_eda.ipynb`, làm song song với model (mục 6).
+- [x] Chốt quy tắc giờ có `imputed` khác 0: dùng đầy đủ khi train và early stopping, chỉ loại khi báo cáo metric, áp dụng cho cả hai model (mục 4.5; chốt ngày 30/11/2026).
+- [x] Chốt cách chọn cấu hình: theo `overall` MAPE trên val. Early stopping dùng loss của model trên val (mục 4.5; chốt ngày 30/11/2026).
+- [x] Chốt: thêm 7 cờ `is_holiday` của các ngày D−1 đến D−7 cho B, để B có cùng thông tin với LSTM (mục 5, phần B; chốt ngày 30/11/2026).
 - [ ] **So file sạch giữa các máy:** nếu SHA-256 khác nhau thì so giá trị (index, giá trị tải, `imputed`) trước, rồi mới kết luận là lỗi.
 - [x] Phân công (mục 1).
-- [ ] Hồng Bảo xác nhận quy tắc scale `y`: dùng cùng scaler với cột tải trong `X_seq`, inverse-transform về MW trước khi tính metric (mục 5, phần C).
+- [x] Chốt quy tắc scale `y`: dùng cùng scaler với cột tải trong `X_seq`, inverse-transform về MW trước khi tạo file dự báo và tính metric (mục 5, phần C; Thanh Tùng chốt ngày 30/11/2026).
 - [ ] Sửa notebook `LSTM_PJME_dayahead.ipynb` sau khi có code chung (Hồng Bảo, xem mục 10).
 - [ ] Có thêm Ridge (dùng chung feature với A) hay không.
 - [ ] Mở rộng nếu còn thời gian: thêm nhiệt độ (Meteostat) cho cả 2 model.
 
 ## 10. Trạng thái hiện tại
 
-- Đã có dữ liệu gốc `data/01-raw/PJME_hourly.csv` (từ 30/11/2026). Đã xong bước 1 (`notebooks/00_data_audit.ipynb`) và bước 2. Việc tiếp theo là bước 3 (`notebooks/01_eda.ipynb`).
-- Code chung đã có: `config/settings.py`, `src/preprocess.py`, `src/calendar_features.py`, `entrypoint/run_preprocess.py` và test trong `tests/`. Chưa có `make_samples`, `evaluate` và baseline (bước 4).
+- Đã có dữ liệu gốc `data/01-raw/PJME_hourly.csv` (từ 30/11/2026). Đã xong bước 1 (`notebooks/00_data_audit.ipynb`), bước 2 và code của bước 3. Việc tiếp theo: push, bàn giao cho Hồng Bảo, rồi làm song song model và bước 4 (`notebooks/01_eda.ipynb`).
+- Code chung đã có: `config/settings.py`, `src/preprocess.py`, `src/calendar_features.py`, `src/make_samples.py`, `src/evaluate.py`, `entrypoint/run_preprocess.py`, `entrypoint/run_baseline.py` và test trong `tests/`. Chưa có code model.
+- Đã có dự báo naive cho val và test trong `predictions/`. Mới chỉ xem metric trên val, **chưa tính metric trên test**. `FINAL_MODELS` đang trống.
 - File sạch không nằm trong git. Sau khi clone, chạy `python entrypoint/run_preprocess.py` để tạo. Report in SHA-256 của file sạch để hai máy đối chiếu.
 - Notebook `LSTM_PJME_dayahead.ipynb` (chưa đưa vào repo) được viết trước khi có file này, nên **chưa khớp các mục đã chốt**:
   - Tự tiền xử lý riêng, không trừ 1 giờ.

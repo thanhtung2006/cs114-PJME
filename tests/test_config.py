@@ -65,6 +65,42 @@ def test_imputed_is_not_a_feature():
         assert "imputed" not in columns
 
 
+# ------------------------------------------------- Dự báo, kết quả, chặn test
+def test_splits_and_models():
+    assert cfg.SPLITS == {
+        "train": (pd.Timestamp("2002-01-08"), pd.Timestamp("2015-12-31")),
+        "val": (pd.Timestamp("2016-01-01"), pd.Timestamp("2016-12-31")),
+        "test": (pd.Timestamp("2017-01-01"), pd.Timestamp("2018-08-02")),
+    }
+    assert cfg.EVAL_SPLITS == ("val", "test")
+    assert cfg.MODEL_NAMES == ("naive", "xgb", "xgb-raw", "lstm")
+    assert not any("_" in name for name in cfg.MODEL_NAMES)   # "_" chỉ dùng để ngăn các phần tên file
+
+
+def test_evaluation_constants():
+    assert cfg.PRED_COLS == ["datetime", "y_true", "y_pred"]
+    assert cfg.PRED_MW_RANGE == (5_000, 100_000)
+    assert cfg.REPORT_YEAR == 2017
+    assert cfg.PEAK_DAY_FRACTION == 0.05
+    assert cfg.SEASONS["DJF"] == (12, 1, 2)
+    months = [month for group in cfg.SEASONS.values() for month in group]
+    assert sorted(months) == list(range(1, 13))
+
+
+def test_result_columns():
+    assert cfg.RESULT_COLS == [
+        "run_time", "git_commit", "model", "config", "loss", "seed", "n_configs",
+        "val_mape", "val_mae", "val_rmse",
+        "test_mape", "test_mae", "test_rmse", "test_mape_2017",
+        "train_seconds", "hardware",
+    ]
+
+
+def test_gate_requires_all_three_models():
+    assert set(cfg.TEST_GATE_MODELS) == {"xgb", "xgb-raw", "lstm"}
+    assert set(cfg.FINAL_MODELS) <= set(cfg.TEST_GATE_MODELS)
+
+
 # ----------------------------------------------------- Đường dẫn local/Kaggle
 def make_file(path: Path) -> Path:
     """Tạo một file rỗng cùng các thư mục cha."""

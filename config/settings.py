@@ -17,6 +17,7 @@ KAGGLE_WORKING = Path("/kaggle/working")
 RAW_FILENAME = "PJME_hourly.csv"
 ENV_RAW_CSV = "PJME_RAW_CSV"
 ENV_OUTPUT_ROOT = "PJME_OUTPUT_ROOT"
+ENV_GIT_COMMIT = "PJME_GIT_COMMIT"       # dùng khi không đọc được git (ví dụ trên Kaggle)
 
 
 def find_raw_csv(
@@ -57,8 +58,8 @@ RAW_CSV = find_raw_csv()
 OUTPUT_ROOT = find_output_root()
 CLEAN_CSV = OUTPUT_ROOT / "data" / "02-preprocessed" / "PJME_clean.csv"
 PREDICTIONS_DIR = OUTPUT_ROOT / "predictions"
-RESULTS_CSV = OUTPUT_ROOT / "results" / "results.csv"
-FIGURES_DIR = OUTPUT_ROOT / "results" / "figures"
+RESULTS_DIR = OUTPUT_ROOT / "results"      # mỗi model một file <model>.csv
+FIGURES_DIR = RESULTS_DIR / "figures"
 
 # ------------------------------------------------------------ Dữ liệu (4.1)
 RAW_TIME_COL = "Datetime"                  # nhãn gốc, kiểu hour-ending
@@ -101,6 +102,12 @@ VAL_START = pd.Timestamp("2016-01-01")
 VAL_END = pd.Timestamp("2016-12-31")
 TEST_START = pd.Timestamp("2017-01-01")
 TEST_END = pd.Timestamp("2018-08-02")
+SPLITS = {
+    "train": (TRAIN_START, TRAIN_END),
+    "val": (VAL_START, VAL_END),
+    "test": (TEST_START, TEST_END),
+}
+EVAL_SPLITS = ("val", "test")              # các tập có file dự báo
 
 # Giai đoạn bão Sandy, tính cả hai đầu. Không sửa giá trị, chỉ dùng để loại mẫu train.
 SANDY_START = pd.Timestamp("2012-10-29 00:00")
@@ -117,6 +124,34 @@ CAL_ALL_COLS = CAL_RAW_COLS + CAL_CYCLIC_COLS
 XGB_CAL_COLS = list(CAL_RAW_COLS)          # model A và B: dạng thô
 LSTM_CAL_COLS = CAL_CYCLIC_COLS + ["is_weekend", "is_holiday"]
 PERIODS = {"hour": 24, "dow": 7, "doy": 365.25}
+
+# ------------------------------------------------ Dự báo và đánh giá (4.4)
+MODEL_NAMES = ("naive", "xgb", "xgb-raw", "lstm")   # baseline, A, B, C
+PRED_COLS = ["datetime", "y_true", "y_pred"]
+Y_TRUE_TOL_MW = 1e-6
+PRED_MW_RANGE = (5_000, 100_000)           # chọn theo train (14.544–62.009 MW), không theo test
+REPORT_YEAR = 2017                         # năm đủ 12 tháng trong tập test
+SEASONS = {                                # gom theo tháng, không theo năm
+    "DJF": (12, 1, 2),
+    "MAM": (3, 4, 5),
+    "JJA": (6, 7, 8),
+    "SON": (9, 10, 11),
+}
+PEAK_DAY_FRACTION = 0.05                   # số ngày cao điểm = ceil(tỷ lệ x số ngày)
+
+# ------------------------------------------------ Kết quả và chặn test (4.5)
+RESULT_COLS = [
+    "run_time", "git_commit", "model", "config", "loss", "seed", "n_configs",
+    "val_mape", "val_mae", "val_rmse",
+    "test_mape", "test_mae", "test_rmse", "test_mape_2017",
+    "train_seconds", "hardware",
+]
+
+# Phải chốt HẾT các model này thì mới được đánh giá trên test
+TEST_GATE_MODELS = ("xgb", "xgb-raw", "lstm")
+# Cấu hình đã chốt: {tên model: dict mọi tham số đã tune, kể cả "loss", không gồm seed}.
+# Chốt model nào thì thêm model đó rồi commit. Không sửa sau khi đã xem test.
+FINAL_MODELS = {}
 
 # ------------------------------------------------- Hằng số của notebook 00
 AUDIT_SPIKE_REVIEW_PCT = 10.0              # ngưỡng để xem lại, không phải để kết luận lỗi

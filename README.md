@@ -17,6 +17,7 @@
 |---|---|---|
 | [`CLAUDE.md`](CLAUDE.md) | Context, quy tắc làm việc và quy ước repo | Coding agent (đọc đầu mỗi phiên) và cả nhóm |
 | [`docs/ke-hoach-thuc-nghiem.md`](docs/ke-hoach-thuc-nghiem.md) | Đặc tả đầy đủ: dữ liệu, tiền xử lý, split, feature, mô hình, đánh giá, việc cần làm. Đây là **nguồn sự thật** | Cả nhóm; agent đọc khi cần chi tiết |
+| [`docs/huong-dan-lam-viec.md`](docs/huong-dan-lam-viec.md) | Hướng dẫn ngắn: cài đặt, chạy trên Kaggle, dùng code chung, quy tắc cho LSTM, làm việc với git | Thành viên mới vào repo |
 
 ## Bài toán tóm tắt
 
@@ -43,15 +44,16 @@ PJME/
 │   ├── 01-raw/              # PJME_hourly.csv gốc (không sửa)
 │   └── 02-preprocessed/     # Chuỗi sạch do preprocess tạo
 ├── docs/
-│   └── ke-hoach-thuc-nghiem.md
+│   ├── ke-hoach-thuc-nghiem.md
+│   └── huong-dan-lam-viec.md
 ├── entrypoint/              # Script chạy từ dòng lệnh
 ├── notebooks/               # 00_data_audit (dữ liệu gốc), 01_eda (chuỗi sạch)
 ├── src/                     # Code chung: preprocess, calendar_features, make_samples, evaluate
 │   └── pipelines/           # Pipeline train/predict của từng model
 ├── tests/
-├── predictions/             # <model>[_seed<k>].csv
+├── predictions/             # <model>_<split>[_seed<k>].csv
 └── results/
-    ├── results.csv          # Bảng kết quả chung
+    ├── <model>.csv          # Kết quả của từng model (cùng bộ cột)
     └── figures/             # Biểu đồ cho báo cáo
 ```
 
@@ -62,17 +64,20 @@ PJME/
    - Máy local: `pip install -r requirements-dev.txt`.
    - Kaggle: chỉ dùng `requirements.txt`. Phiên bản chưa được kiểm tra trên Kaggle, nên chạy `pip install --dry-run -r requirements.txt` trước.
 3. Tạo file sạch: `python entrypoint/run_preprocess.py`. Chạy test: `python -m pytest`.
+   - Tạo lại dự báo naive cho val và test: `python entrypoint/run_baseline.py` (chỉ in metric trên val).
 4. Đường dẫn được chọn tự động trên cả local và Kaggle (`config/settings.py`). Nếu cần đổi, đặt biến môi trường `PJME_RAW_CSV` (file gốc) hoặc `PJME_OUTPUT_ROOT` (thư mục kết quả) trước khi chạy.
 
 ## Quy trình làm việc
 
 1. `notebooks/00_data_audit.ipynb`: kiểm tra dữ liệu gốc để có bằng chứng cho từng bước tiền xử lý, và chốt mốc bão Sandy.
 2. Code chung đợt 1: `config`, `preprocess`, `calendar_features`, `requirements.txt`.
-3. `notebooks/01_eda.ipynb`: EDA trên chuỗi sạch để có bằng chứng cho feature và model.
-4. Code chung đợt 2: `make_samples`, `evaluate` kèm seasonal naive.
-5. Tách việc: một người làm XGBoost (A), một người làm LSTM (C).
-6. Chạy XGBoost-raw (B) để làm ablation.
-7. Tổng hợp kết quả từ `results/results.csv` và viết báo cáo.
+3. Code chung đợt 2: `make_samples`, `evaluate` kèm seasonal naive. Xong thì push và bàn giao.
+4. Làm song song:
+   - Thanh Tùng làm XGBoost (A), Hồng Bảo làm LSTM (C).
+   - `notebooks/01_eda.ipynb`: EDA trên chuỗi sạch để có bằng chứng cho feature và model. Chưa dùng test.
+5. Làm XGBoost-raw (B) để làm ablation.
+6. Chốt cả A, B, C, rồi mới đánh giá trên test (mục 4.5 của docs).
+7. Tổng hợp kết quả từ các file `results/<model>.csv` và viết báo cáo.
 
 ## Làm việc với coding agent
 
@@ -88,5 +93,6 @@ PJME/
 
 - Đã xong bước 1: `notebooks/00_data_audit.ipynb` (bằng chứng cho từng bước tiền xử lý, đã chốt mốc Sandy).
 - Đã xong bước 2: `config`, `preprocess`, `calendar_features`, test và requirements (phiên bản tạm thời, sẽ chốt theo Kaggle).
-- Việc tiếp theo: bước 3 (`notebooks/01_eda.ipynb`).
+- Đã xong code bước 3: `make_samples`, `evaluate`, seasonal naive và test. Chưa tính metric trên test.
+- Việc tiếp theo: push và bàn giao, rồi làm song song model và bước 4 (`notebooks/01_eda.ipynb`).
 - Chi tiết xem mục 9 và 10 của `docs/ke-hoach-thuc-nghiem.md`.
