@@ -35,6 +35,9 @@
 PJME/
 ├── CLAUDE.md
 ├── README.md
+├── requirements.txt         # Code chung, biểu đồ, test (phiên bản tạm thời)
+├── requirements-dev.txt     # Thêm thư viện chạy notebook trên máy local
+├── pytest.ini
 ├── config/                  # Mốc split, mốc Sandy, đường dẫn, seed, cột feature
 ├── data/
 │   ├── 01-raw/              # PJME_hourly.csv gốc (không sửa)
@@ -54,9 +57,12 @@ PJME/
 
 ## Bắt đầu
 
-1. Dữ liệu gốc `PJME_hourly.csv` đã có trong `data/01-raw/`. Nếu máy bạn thiếu file này, tải từ Kaggle dataset `robikscube/hourly-energy-consumption` rồi đặt vào đúng thư mục đó. Khi chạy trên Kaggle thì không cần tải, chỉ cần trỏ đường dẫn trong `config/` tới thư mục input của dataset.
-2. Cài môi trường theo `requirements.txt` (sẽ thêm, có cố định phiên bản).
-3. Chạy trên local hoặc Kaggle Notebook: chỉ cần chỉnh đường dẫn dữ liệu trong `config/`.
+1. Dữ liệu gốc `PJME_hourly.csv` đã có trong `data/01-raw/`. Nếu máy bạn thiếu file này, tải từ Kaggle dataset `robikscube/hourly-energy-consumption` rồi đặt vào đúng thư mục đó. Khi chạy trên Kaggle thì không cần tải: nếu repo không có sẵn file này, `config/` sẽ tự tìm trong `/kaggle/input`.
+2. Cài thư viện (phiên bản hiện tại là tạm thời, sẽ chốt theo Kaggle):
+   - Máy local: `pip install -r requirements-dev.txt`.
+   - Kaggle: chỉ dùng `requirements.txt`. Phiên bản chưa được kiểm tra trên Kaggle, nên chạy `pip install --dry-run -r requirements.txt` trước.
+3. Tạo file sạch: `python entrypoint/run_preprocess.py`. Chạy test: `python -m pytest`.
+4. Đường dẫn được chọn tự động trên cả local và Kaggle (`config/settings.py`). Nếu cần đổi, đặt biến môi trường `PJME_RAW_CSV` (file gốc) hoặc `PJME_OUTPUT_ROOT` (thư mục kết quả) trước khi chạy.
 
 ## Quy trình làm việc
 
@@ -81,5 +87,6 @@ PJME/
 ## Trạng thái
 
 - Đã xong bước 1: `notebooks/00_data_audit.ipynb` (bằng chứng cho từng bước tiền xử lý, đã chốt mốc Sandy).
-- Việc tiếp theo: bước 2 (`config`, `preprocess`, `calendar_features`, `requirements.txt`).
+- Đã xong bước 2: `config`, `preprocess`, `calendar_features`, test và requirements (phiên bản tạm thời, sẽ chốt theo Kaggle).
+- Việc tiếp theo: bước 3 (`notebooks/01_eda.ipynb`).
 - Chi tiết xem mục 9 và 10 của `docs/ke-hoach-thuc-nghiem.md`.

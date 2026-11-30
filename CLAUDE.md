@@ -10,7 +10,7 @@ Hướng dẫn cho coding agent khi làm việc trong repo này. Đọc file nà
   - **Baseline:** seasonal naive (cùng giờ tuần trước).
   - **A:** XGBoost + feature engineering (mô hình chính 1).
   - **C:** LSTM (mô hình chính 2).
-  - **B:** XGBoost-raw, dùng đúng input của LSTM (ablation, làm sau).
+  - **B:** XGBoost-raw, dùng 168 giá trị tải thô và lịch dạng thô, không có feature tự thiết kế (ablation, làm sau).
 
 ## Phân công
 
@@ -32,13 +32,13 @@ Hướng dẫn cho coding agent khi làm việc trong repo này. Đọc file nà
 
 ## Tóm tắt các quy tắc quan trọng (chi tiết ở docs)
 
-- **Tiền xử lý (mục 4.1):** sort → trừ 1 giờ cho index (dữ liệu gốc kiểu hour-ending) → gộp mốc trùng bằng trung bình → reindex và nội suy mốc thiếu. **Không sửa giá trị giai đoạn Sandy**, chỉ đánh dấu bằng hai mốc **đã chốt** (nhãn đã trừ 1 giờ), sẽ đặt trong config: `SANDY_START = 2012-10-29 00:00`, `SANDY_END = 2012-11-02 23:00`. Hai gai đơn lẻ năm 2002 (mục 2) cũng giữ nguyên giá trị.
-- **Split theo ngày D (mục 4.2):** Train đến 31/12/2015 · Val 2016 · Test 01/01/2017 → 02/08/2018. Loại các mẫu chạm giai đoạn Sandy khỏi tập train: 12 ngày D, từ 29/10 đến 09/11/2012.
+- **Tiền xử lý (mục 4.1):** sort → trừ 1 giờ cho index (dữ liệu gốc kiểu hour-ending) → gộp mốc trùng bằng trung bình → reindex và nội suy mốc thiếu. **Không sửa giá trị giai đoạn Sandy**, chỉ đánh dấu bằng hai mốc **đã chốt** (nhãn đã trừ 1 giờ), đặt trong `config/settings.py`: `SANDY_START = 2012-10-29 00:00`, `SANDY_END = 2012-11-02 23:00`. Hai gai đơn lẻ năm 2002 (mục 2) cũng giữ nguyên giá trị. File sạch là `PJME_clean.csv`, có cột `imputed` (0 = gốc, 1 = nội suy, 2 = gộp trung bình). Cột này **không dùng làm feature**.
+- **Split theo ngày D (mục 4.2):** Train đến 31/12/2015 · Val 2016 · Test 01/01/2017 → 02/08/2018. Loại các mẫu chạm giai đoạn Sandy khỏi tập train: 12 ngày D, từ 29/10 đến 09/11/2012. Loại thêm D = 10/12/2010, vì giờ 23:00 ngày D−1 có `imputed = 1` và được nội suy từ 00:00 ngày D (làm ở bước 4).
 - **Input chung (mục 4.3):** cửa sổ 168 giờ kết thúc lúc 23:00 ngày D−1, cộng feature lịch từ module `calendar_features`.
 - **XGBoost:** không dùng lag < 24 giờ, không dùng `lag_364`, rolling chỉ tính đến hết ngày D−1.
-- **Feature lịch:** chỉ chọn cột theo tên trong config, không tự biến đổi. Ngày lễ chỉ lấy từ `USFederalHolidayCalendar`.
+- **Feature lịch:** chỉ chọn cột theo tên trong config, không tự biến đổi. `is_holiday = 1` nếu là ngày lễ thật **hoặc** ngày nghỉ bù, cả hai chỉ lấy từ các quy tắc của `USFederalHolidayCalendar`.
 - **Thứ tự thực hiện (mục 6):** 00_data_audit → config/preprocess/calendar_features → 01_eda → make_samples/evaluate/baseline → model. Biểu đồ theo giờ, thứ hay ngày lễ chỉ được vẽ trên chuỗi sạch, không vẽ trên dữ liệu gốc.
-- **Đánh giá (mục 4.4):** metric tính trên MW (MAPE là chính, kèm MAE, RMSE), qua hàm `evaluate` chung.
+- **Đánh giá (mục 4.4):** metric tính trên MW (MAPE là chính, kèm MAE, RMSE), qua hàm `evaluate` chung. Không tính các giờ có `imputed` khác 0.
 - **Thực nghiệm (mục 4.5):**
   - Chỉ tune trên val. Không chạm vào test trước khi chốt model.
   - Không retrain trên train+val. Early stopping trên val.
@@ -79,12 +79,15 @@ results/figures/        # Biểu đồ cho báo cáo
   - Tự biến đổi feature lịch thay vì lấy từ module chung.
 - Mọi con số về dữ liệu đưa vào báo cáo phải lấy từ code của nhóm, không lấy từ trí nhớ hay nguồn ngoài.
 - Khi bị chỉ ra sai: thừa nhận và sửa đúng chỗ.
+- Không thêm dòng Co-Authored-By vào commit message.
 - Khi nhóm đã đồng ý thay đổi một quyết định: cập nhật `docs/ke-hoach-thuc-nghiem.md` trước (ghi ngày ở đầu file), cập nhật phần tóm tắt ở file này nếu liên quan, rồi mới sửa code.
 
 ## Trạng thái
 
 - Đã có dữ liệu gốc `data/01-raw/PJME_hourly.csv` (145.366 dòng). Các con số ở mục 2 của docs đã được xác nhận trong notebook 00. **Không sửa, không ghi đè file này.**
 - **Đã xong bước 1** (30/11/2026): `notebooks/00_data_audit.ipynb`, biểu đồ `results/figures/00_*.png`, mốc Sandy đã chốt.
-- Notebook 00 có hằng số tạm và phần tiền xử lý tạm ở section 7. Đây là ngoại lệ vì lúc đó chưa có `config/` và `preprocess`, **không dùng lại ở nơi khác**. Sau bước 2, chạy lại section 7 bằng code chung để xác nhận ra cùng mốc Sandy.
-- Chưa có code chung trong `src/` và `config/`.
-- Việc tiếp theo: **bước 2, `config`, `preprocess`, `calendar_features`, `requirements.txt`** (xem mục 4.1, 4.3, 6 và 9 trong `docs/ke-hoach-thuc-nghiem.md`). Report của `preprocess` phải in lại đúng các con số trong notebook 00.
+- **Đã xong bước 2** (30/11/2026): `config/settings.py`, `src/preprocess.py`, `src/calendar_features.py`, `entrypoint/run_preprocess.py`, test trong `tests/`, `requirements.txt` và `requirements-dev.txt` (phiên bản tạm thời, sẽ chốt theo Kaggle).
+  - Tạo file sạch: `python entrypoint/run_preprocess.py` (file này không nằm trong git). Chạy test: `python -m pytest`.
+  - Report của `preprocess` khớp với notebook 00. Notebook 00 đã chạy lại bằng code chung và ra cùng mốc Sandy. Đoạn xử lý tạm cũ chỉ còn trong một ô đối chiếu, **không dùng lại ở nơi khác**.
+- Chưa có `make_samples`, `evaluate`, baseline (bước 4) và code model.
+- Việc tiếp theo: **bước 3, `notebooks/01_eda.ipynb`** (xem mục 6 và 9 trong `docs/ke-hoach-thuc-nghiem.md`).

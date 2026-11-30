@@ -1,0 +1,138 @@
+"""Cấu hình chung: đường dẫn, mốc ngày, seed, danh sách cột.
+
+Mọi mốc thời gian đều theo nhãn ĐÃ TRỪ 1 GIỜ (nhãn giờ bắt đầu), trừ khi ghi khác.
+Chi tiết và lý do: docs/ke-hoach-thuc-nghiem.md.
+"""
+
+import os
+from collections.abc import Mapping
+from pathlib import Path
+
+import pandas as pd
+
+# ---------------------------------------------------------------- Đường dẫn
+ROOT = Path(__file__).resolve().parents[1]
+KAGGLE_INPUT = Path("/kaggle/input")       # chỉ đọc
+KAGGLE_WORKING = Path("/kaggle/working")
+RAW_FILENAME = "PJME_hourly.csv"
+ENV_RAW_CSV = "PJME_RAW_CSV"
+ENV_OUTPUT_ROOT = "PJME_OUTPUT_ROOT"
+
+
+def find_raw_csv(
+    root: Path = ROOT,
+    kaggle_input: Path = KAGGLE_INPUT,
+    env: Mapping[str, str] = os.environ,
+) -> Path:
+    """Tìm file gốc: biến môi trường, rồi trong repo, rồi trong input của Kaggle."""
+    if env.get(ENV_RAW_CSV):
+        return Path(env[ENV_RAW_CSV])
+    in_repo = root / "data" / "01-raw" / RAW_FILENAME
+    if in_repo.exists() or not kaggle_input.exists():
+        return in_repo
+    found = sorted(kaggle_input.rglob(RAW_FILENAME))
+    if len(found) == 1:
+        return found[0]
+    raise FileNotFoundError(
+        f"Tìm thấy {len(found)} file {RAW_FILENAME} trong {kaggle_input}, cần đúng 1. "
+        f"Hãy đặt biến môi trường {ENV_RAW_CSV} trước khi import config."
+    )
+
+
+def find_output_root(
+    root: Path = ROOT,
+    kaggle_input: Path = KAGGLE_INPUT,
+    kaggle_working: Path = KAGGLE_WORKING,
+    env: Mapping[str, str] = os.environ,
+) -> Path:
+    """Chọn thư mục ghi kết quả; input của Kaggle chỉ đọc nên chuyển sang /kaggle/working."""
+    if env.get(ENV_OUTPUT_ROOT):
+        return Path(env[ENV_OUTPUT_ROOT])
+    if root.is_relative_to(kaggle_input):
+        return kaggle_working / "PJME"
+    return root
+
+
+RAW_CSV = find_raw_csv()
+OUTPUT_ROOT = find_output_root()
+CLEAN_CSV = OUTPUT_ROOT / "data" / "02-preprocessed" / "PJME_clean.csv"
+PREDICTIONS_DIR = OUTPUT_ROOT / "predictions"
+RESULTS_CSV = OUTPUT_ROOT / "results" / "results.csv"
+FIGURES_DIR = OUTPUT_ROOT / "results" / "figures"
+
+# ------------------------------------------------------------ Dữ liệu (4.1)
+RAW_TIME_COL = "Datetime"                  # nhãn gốc, kiểu hour-ending
+RAW_DATETIME_FORMAT = "%Y-%m-%d %H:%M:%S"
+TIME_COL = "datetime"                      # nhãn đã trừ 1 giờ trong file sạch
+LOAD_COL = "PJME_MW"
+LABEL_SHIFT_HOURS = 1
+FREQ = "h"
+
+# Cột mô tả nguồn gốc giá trị, KHÔNG dùng làm feature
+IMPUTED_COL = "imputed"
+IMPUTED_ORIGINAL = 0                       # giá trị gốc
+IMPUTED_INTERPOLATED = 1                   # mốc thiếu, nội suy tuyến tính
+IMPUTED_AVERAGED = 2                       # mốc trùng, gộp trung bình
+CLEAN_COLS = [LOAD_COL, IMPUTED_COL]       # index của file sạch là TIME_COL
+
+DATA_START = pd.Timestamp("2002-01-01 00:00")
+DATA_END = pd.Timestamp("2018-08-02 23:00")
+
+# Kết quả kỳ vọng của preprocess (đã xác nhận trong notebook 00)
+EXPECTED = {
+    "raw_sha256": "4eb2b16d42bf07ec41ab55cb842191594cb69452725a6d3c0991658a628fde84",
+    "n_raw_rows": 145_366,
+    "n_duplicates": 4,
+    "n_missing": 30,
+    "n_hours": 145_392,
+    "n_days": 6_058,
+    "first": DATA_START,
+    "last": DATA_END,
+}
+
+# ------------------------------------------------- Bài toán và split (4.2, 4.3)
+LOOKBACK = 168                             # giờ, kết thúc lúc 23:00 ngày D−1
+HORIZON = 24                               # giờ của ngày D
+
+# Các mốc split là NGÀY D. Khi cắt chuỗi theo giờ phải lấy đến 23:00 của ngày đó.
+TRAIN_START = DATA_START + pd.Timedelta(hours=LOOKBACK)   # ngày đầu có đủ 7 ngày quá khứ
+TRAIN_END = pd.Timestamp("2015-12-31")
+VAL_START = pd.Timestamp("2016-01-01")
+VAL_END = pd.Timestamp("2016-12-31")
+TEST_START = pd.Timestamp("2017-01-01")
+TEST_END = pd.Timestamp("2018-08-02")
+
+# Giai đoạn bão Sandy, tính cả hai đầu. Không sửa giá trị, chỉ dùng để loại mẫu train.
+SANDY_START = pd.Timestamp("2012-10-29 00:00")
+SANDY_END = pd.Timestamp("2012-11-02 23:00")
+
+# ---------------------------------------------------------------- Seed (4.5)
+SEED = 42                                  # khi tune
+FINAL_SEEDS = (42, 43, 44)                 # cấu hình cuối của LSTM
+
+# ----------------------------------------------------------- Cột lịch (4.3)
+CAL_RAW_COLS = ["hour", "dayofweek", "month", "dayofyear", "is_weekend", "is_holiday"]
+CAL_CYCLIC_COLS = ["hour_sin", "hour_cos", "dow_sin", "dow_cos", "doy_sin", "doy_cos"]
+CAL_ALL_COLS = CAL_RAW_COLS + CAL_CYCLIC_COLS
+XGB_CAL_COLS = list(CAL_RAW_COLS)          # model A và B: dạng thô
+LSTM_CAL_COLS = CAL_CYCLIC_COLS + ["is_weekend", "is_holiday"]
+PERIODS = {"hour": 24, "dow": 7, "doy": 365.25}
+
+# ------------------------------------------------- Hằng số của notebook 00
+AUDIT_SPIKE_REVIEW_PCT = 10.0              # ngưỡng để xem lại, không phải để kết luận lỗi
+
+# Tiêu chí chọn mốc Sandy đã dùng (mục 4.1 bước 5), không đổi sau khi đã xem kết quả
+SANDY_AUDIT = {
+    "target_year": 2012,
+    "ref_years": [2007, 2008, 2009, 2010, 2013, 2014, 2015],
+    "sensitivity_years": [2002, 2003, 2004, 2005, 2006],
+    "window_start": pd.Timestamp("2012-10-25"),
+    "window_end": pd.Timestamp("2012-11-10"),
+    "window_end_ext": pd.Timestamp("2012-11-17"),   # chỉ dùng khi chạm biên phía sau
+    "base_start": pd.Timestamp("2012-10-18"),
+    "base_end": pd.Timestamp("2012-10-24"),
+    "pre_week_start": pd.Timestamp("2012-10-22"),   # tuần 22–28/10, chỉ để đối chiếu
+    "n_sd": 1.0,
+    "n_normal_stop": 2,
+    "low_load_mw": 19_000,                          # chỉ làm bằng chứng
+}

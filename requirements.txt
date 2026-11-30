@@ -1,0 +1,8 @@
+# -*- coding: utf-8 -*-
+# Thư viện cho code chung, biểu đồ và test (dùng trên cả máy local và Kaggle).
+# PHIÊN BẢN TẠM THỜI: đang theo máy local (Python 3.13), chưa kiểm tra trên Kaggle.
+# Sẽ chốt theo phiên bản trên Kaggle. Người làm model sẽ thêm xgboost/tensorflow sau.
+numpy==2.4.4
+pandas==2.3.2
+matplotlib==3.10.0
+pytest==9.2.0
