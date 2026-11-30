@@ -1,0 +1,85 @@
+# PJME — Dự báo phụ tải điện day-ahead
+
+Đồ án môn **CS114 – Machine Learning**. Bài toán: dự báo 24 giờ tải điện của ngày hôm sau cho vùng PJM East (PJME). Đồ án so sánh hai cách tiếp cận trên cùng nguồn thông tin đầu vào (168 giờ quá khứ + lịch):
+- **XGBoost** với feature tự thiết kế.
+- **LSTM** tự học đặc trưng từ chuỗi.
+
+## Thành viên
+
+| Thành viên | Phụ trách |
+|---|---|
+| Thanh Tùng | Kiểm tra dữ liệu, EDA, code chung, baseline, XGBoost (A) và XGBoost-raw (B) |
+| Hồng Bảo | LSTM (C) |
+
+## Tài liệu
+
+| File | Nội dung | Dành cho |
+|---|---|---|
+| [`CLAUDE.md`](CLAUDE.md) | Context, quy tắc làm việc và quy ước repo | Coding agent (đọc đầu mỗi phiên) và cả nhóm |
+| [`docs/ke-hoach-thuc-nghiem.md`](docs/ke-hoach-thuc-nghiem.md) | Đặc tả đầy đủ: dữ liệu, tiền xử lý, split, feature, mô hình, đánh giá, việc cần làm. Đây là **nguồn sự thật** | Cả nhóm; agent đọc khi cần chi tiết |
+
+## Bài toán tóm tắt
+
+| | |
+|---|---|
+| Dữ liệu | Kaggle "Hourly Energy Consumption" (robikscube), file `PJME_hourly.csv`, 2002 – 08/2018, đơn vị MW |
+| Dự báo | Tại cuối ngày D−1, dự báo 24 giờ của ngày D |
+| Input | 168 giờ quá khứ + thông tin lịch |
+| Split | Train 2002–2015 · Val 2016 · Test 01/2017 – 08/2018 |
+| Metric | MAPE (chính), MAE, RMSE |
+| Mô hình | Seasonal naive (baseline) · A: XGBoost + feature · C: LSTM · B: XGBoost-raw (ablation) |
+
+## Cấu trúc thư mục
+
+```
+PJME/
+├── CLAUDE.md
+├── README.md
+├── config/                  # Mốc split, mốc Sandy, đường dẫn, seed, cột feature
+├── data/
+│   ├── 01-raw/              # PJME_hourly.csv gốc (không sửa)
+│   └── 02-preprocessed/     # Chuỗi sạch do preprocess tạo
+├── docs/
+│   └── ke-hoach-thuc-nghiem.md
+├── entrypoint/              # Script chạy từ dòng lệnh
+├── notebooks/               # 00_data_audit (dữ liệu gốc), 01_eda (chuỗi sạch)
+├── src/                     # Code chung: preprocess, calendar_features, make_samples, evaluate
+│   └── pipelines/           # Pipeline train/predict của từng model
+├── tests/
+├── predictions/             # <model>[_seed<k>].csv
+└── results/
+    ├── results.csv          # Bảng kết quả chung
+    └── figures/             # Biểu đồ cho báo cáo
+```
+
+## Bắt đầu
+
+1. Dữ liệu gốc `PJME_hourly.csv` đã có trong `data/01-raw/`. Nếu máy bạn thiếu file này, tải từ Kaggle dataset `robikscube/hourly-energy-consumption` rồi đặt vào đúng thư mục đó. Khi chạy trên Kaggle thì không cần tải, chỉ cần trỏ đường dẫn trong `config/` tới thư mục input của dataset.
+2. Cài môi trường theo `requirements.txt` (sẽ thêm, có cố định phiên bản).
+3. Chạy trên local hoặc Kaggle Notebook: chỉ cần chỉnh đường dẫn dữ liệu trong `config/`.
+
+## Quy trình làm việc
+
+1. `notebooks/00_data_audit.ipynb`: kiểm tra dữ liệu gốc để có bằng chứng cho từng bước tiền xử lý, và chốt mốc bão Sandy.
+2. Code chung đợt 1: `config`, `preprocess`, `calendar_features`, `requirements.txt`.
+3. `notebooks/01_eda.ipynb`: EDA trên chuỗi sạch để có bằng chứng cho feature và model.
+4. Code chung đợt 2: `make_samples`, `evaluate` kèm seasonal naive.
+5. Tách việc: một người làm XGBoost (A), một người làm LSTM (C).
+6. Chạy XGBoost-raw (B) để làm ablation.
+7. Tổng hợp kết quả từ `results/results.csv` và viết báo cáo.
+
+## Làm việc với coding agent
+
+- **Claude Code** tự đọc `CLAUDE.md` ở thư mục gốc.
+- **Agent khác** (Codex, Copilot, Gemini…): mở đầu phiên bằng câu *"Đọc `CLAUDE.md` và `docs/ke-hoach-thuc-nghiem.md` trước khi làm."* Codex đọc file `AGENTS.md`, nên nếu dùng Codex thường xuyên thì có thể tạo `AGENTS.md` với một dòng trỏ về `CLAUDE.md`.
+- Một số prompt mẫu:
+  - *"Đọc `CLAUDE.md` và mục 4.1 trong docs. Đề xuất cấu trúc module `preprocess`, chưa viết code."*
+  - *"Review `notebooks/<tên>.ipynb` theo các quy tắc chống rò rỉ trong `CLAUDE.md`. Chỉ nhận xét, chưa sửa."*
+  - *"Kiểm tra `src/evaluate` có tính đủ các nhóm metric ở mục 4.4 chưa."*
+- Khi nhóm đổi một quyết định: cập nhật `docs/ke-hoach-thuc-nghiem.md` trước, rồi mới yêu cầu agent sửa code.
+
+## Trạng thái
+
+- Đã xong bước 1: `notebooks/00_data_audit.ipynb` (bằng chứng cho từng bước tiền xử lý, đã chốt mốc Sandy).
+- Việc tiếp theo: bước 2 (`config`, `preprocess`, `calendar_features`, `requirements.txt`).
+- Chi tiết xem mục 9 và 10 của `docs/ke-hoach-thuc-nghiem.md`.

@@ -1,0 +1,90 @@
+# CLAUDE.md
+
+Hướng dẫn cho coding agent khi làm việc trong repo này. Đọc file này ở đầu mỗi phiên.
+
+## Dự án
+
+- Đồ án môn CS114 – Machine Learning, nhóm 2 người. Đề tài: **dự báo phụ tải điện day-ahead** cho vùng PJM East (PJME).
+- Bài toán: tại cuối ngày D−1, dự báo 24 giá trị tải (MW) của ngày D. Input gồm 168 giờ quá khứ và thông tin lịch.
+- Các mô hình:
+  - **Baseline:** seasonal naive (cùng giờ tuần trước).
+  - **A:** XGBoost + feature engineering (mô hình chính 1).
+  - **C:** LSTM (mô hình chính 2).
+  - **B:** XGBoost-raw, dùng đúng input của LSTM (ablation, làm sau).
+
+## Phân công
+
+| Thành viên | Phụ trách |
+|---|---|
+| Thanh Tùng | Notebook 00/01, code chung trong `src/`, baseline, model A (XGBoost) và B (XGBoost-raw) |
+| Hồng Bảo | Model C (LSTM) |
+
+- Repo dùng chung cho cả hai người. **Nếu chưa rõ người dùng là ai hoặc đang làm phần nào, hỏi trước.**
+- Không tự sửa code thuộc phần của thành viên khác (ví dụ pipeline LSTM khi đang làm XGBoost), trừ khi được yêu cầu rõ ràng.
+- Khi đề xuất thay đổi code chung trong `src/`: nêu rõ ảnh hưởng đến cả hai model, và nhắc người dùng báo cho thành viên còn lại.
+
+## Nguồn sự thật
+
+- Mọi thống nhất chi tiết nằm ở **`docs/ke-hoach-thuc-nghiem.md`**. Đọc mục liên quan trong file đó trước khi viết hoặc review bất kỳ code nào về dữ liệu, feature, split, model hay đánh giá.
+- Các mục ghi **[ĐÃ CHỐT]** trong tài liệu không được tự ý thay đổi.
+- Nếu yêu cầu của người dùng mâu thuẫn với tài liệu: chỉ ra chỗ mâu thuẫn và hỏi, không tự chọn.
+- Nếu phần tóm tắt dưới đây lệch với tài liệu: tài liệu là chuẩn, và báo cho người dùng biết.
+
+## Tóm tắt các quy tắc quan trọng (chi tiết ở docs)
+
+- **Tiền xử lý (mục 4.1):** sort → trừ 1 giờ cho index (dữ liệu gốc kiểu hour-ending) → gộp mốc trùng bằng trung bình → reindex và nội suy mốc thiếu. **Không sửa giá trị giai đoạn Sandy**, chỉ đánh dấu bằng hai mốc **đã chốt** (nhãn đã trừ 1 giờ), sẽ đặt trong config: `SANDY_START = 2012-10-29 00:00`, `SANDY_END = 2012-11-02 23:00`. Hai gai đơn lẻ năm 2002 (mục 2) cũng giữ nguyên giá trị.
+- **Split theo ngày D (mục 4.2):** Train đến 31/12/2015 · Val 2016 · Test 01/01/2017 → 02/08/2018. Loại các mẫu chạm giai đoạn Sandy khỏi tập train: 12 ngày D, từ 29/10 đến 09/11/2012.
+- **Input chung (mục 4.3):** cửa sổ 168 giờ kết thúc lúc 23:00 ngày D−1, cộng feature lịch từ module `calendar_features`.
+- **XGBoost:** không dùng lag < 24 giờ, không dùng `lag_364`, rolling chỉ tính đến hết ngày D−1.
+- **Feature lịch:** chỉ chọn cột theo tên trong config, không tự biến đổi. Ngày lễ chỉ lấy từ `USFederalHolidayCalendar`.
+- **Thứ tự thực hiện (mục 6):** 00_data_audit → config/preprocess/calendar_features → 01_eda → make_samples/evaluate/baseline → model. Biểu đồ theo giờ, thứ hay ngày lễ chỉ được vẽ trên chuỗi sạch, không vẽ trên dữ liệu gốc.
+- **Đánh giá (mục 4.4):** metric tính trên MW (MAPE là chính, kèm MAE, RMSE), qua hàm `evaluate` chung.
+- **Thực nghiệm (mục 4.5):**
+  - Chỉ tune trên val. Không chạm vào test trước khi chốt model.
+  - Không retrain trên train+val. Early stopping trên val.
+  - Seed: khi tune chạy 1 seed (42). Cấu hình cuối của LSTM chạy 3 seed (42, 43, 44).
+
+## Quy ước repo
+
+```
+config/                 # Mốc split, mốc Sandy, đường dẫn, seed, danh sách cột feature
+data/01-raw/            # PJME_hourly.csv gốc — không sửa
+data/02-preprocessed/   # Chuỗi sạch do preprocess tạo
+docs/                   # Tài liệu của nhóm (nguồn sự thật)
+entrypoint/             # Script chạy từ dòng lệnh
+notebooks/              # Gọi lại code trong src/, không viết lại
+  00_data_audit.ipynb   # Kiểm tra dữ liệu gốc → bằng chứng cho tiền xử lý
+  01_eda.ipynb          # EDA trên chuỗi sạch → bằng chứng cho feature/model
+src/                    # Code chung: preprocess, calendar_features, make_samples, evaluate
+src/pipelines/          # Pipeline train/predict của từng model
+tests/                  # Kiểm tra cho code chung
+predictions/            # <model>[_seed<k>].csv, cột: datetime, y_true, y_pred
+results/results.csv     # Mỗi lần chạy thêm 1 dòng (các cột xem mục 4.5)
+results/figures/        # Biểu đồ cho báo cáo
+```
+
+- Đường dẫn, mốc ngày, seed và danh sách cột đặt trong `config/`, không hard-code trong notebook.
+- Notebook chỉ gọi lại code chung trong `src/`, không viết lại tiền xử lý, feature lịch hay evaluate.
+- Code phải chạy được trên cả máy local (Windows, chỉ có CPU) và Kaggle Notebook. Không giả định có GPU khi chạy local.
+
+## Quy tắc làm việc
+
+- Trả lời bằng tiếng Việt, ngắn gọn, có cấu trúc.
+- **Hỏi trước khi viết hoặc sửa code.** Khi được đưa notebook hoặc kết quả, nhận xét trước, chưa code.
+- Luôn kiểm tra rò rỉ dữ liệu:
+  - Lag < 24 giờ.
+  - Rolling vượt quá ngày D−1.
+  - Scaler hoặc bất kỳ bước fit nào dùng dữ liệu ngoài tập train.
+  - Dùng test để tune.
+  - Tự biến đổi feature lịch thay vì lấy từ module chung.
+- Mọi con số về dữ liệu đưa vào báo cáo phải lấy từ code của nhóm, không lấy từ trí nhớ hay nguồn ngoài.
+- Khi bị chỉ ra sai: thừa nhận và sửa đúng chỗ.
+- Khi nhóm đã đồng ý thay đổi một quyết định: cập nhật `docs/ke-hoach-thuc-nghiem.md` trước (ghi ngày ở đầu file), cập nhật phần tóm tắt ở file này nếu liên quan, rồi mới sửa code.
+
+## Trạng thái
+
+- Đã có dữ liệu gốc `data/01-raw/PJME_hourly.csv` (145.366 dòng). Các con số ở mục 2 của docs đã được xác nhận trong notebook 00. **Không sửa, không ghi đè file này.**
+- **Đã xong bước 1** (30/11/2026): `notebooks/00_data_audit.ipynb`, biểu đồ `results/figures/00_*.png`, mốc Sandy đã chốt.
+- Notebook 00 có hằng số tạm và phần tiền xử lý tạm ở section 7. Đây là ngoại lệ vì lúc đó chưa có `config/` và `preprocess`, **không dùng lại ở nơi khác**. Sau bước 2, chạy lại section 7 bằng code chung để xác nhận ra cùng mốc Sandy.
+- Chưa có code chung trong `src/` và `config/`.
+- Việc tiếp theo: **bước 2, `config`, `preprocess`, `calendar_features`, `requirements.txt`** (xem mục 4.1, 4.3, 6 và 9 trong `docs/ke-hoach-thuc-nghiem.md`). Report của `preprocess` phải in lại đúng các con số trong notebook 00.

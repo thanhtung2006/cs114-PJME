@@ -1,0 +1,27 @@
+# Dữ liệu sinh lại được từ preprocess (giữ .gitkeep)
+data/02-preprocessed/*
+!data/02-preprocessed/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Môi trường ảo
+.venv/
+venv/
+
+# Thông tin đăng nhập, không bao giờ commit
+.env
+kaggle.json
+
+# Cấu hình riêng của từng máy
+.claude/settings.local.json
+
+# Hệ điều hành
+Thumbs.db
+Desktop.ini
+.DS_Store

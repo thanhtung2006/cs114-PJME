@@ -1,0 +1,2 @@
+# File gốc: giữ nguyên từng byte để SHA-256 giống nhau trên mọi máy
+data/01-raw/*.csv -text

@@ -1,0 +1,333 @@
+# Kế hoạch thực nghiệm và các thống nhất — Đồ án CS114: Dự báo phụ tải điện PJME
+
+> Cập nhật: 30/11/2026 (bản 8 — làm rõ cách fit scaler của LSTM, sửa lý do không dùng MinMaxScaler, thêm quy tắc scale `y` (chờ Hồng Bảo xác nhận); bản 7 — chốt mốc Sandy, thêm kết quả notebook 00; bản 6 — thêm phân công). Đây là **nguồn sự thật** cho mọi quyết định của nhóm. Các mục ghi **[ĐÃ CHỐT]** không được tự ý thay đổi. Muốn đổi thì nhóm thống nhất trước, cập nhật file này, rồi mới sửa code.
+
+## 1. Bối cảnh
+
+- Đồ án môn CS114 – Machine Learning, nhóm 2 thành viên. Mỗi người phụ trách 1 mô hình: **XGBoost + feature engineering** và **LSTM**.
+- Đề tài: dự báo phụ tải điện theo giờ cho vùng PJM East (PJME).
+- Môi trường: một người chạy local (Windows, CPU, không có GPU NVIDIA), một người chạy Kaggle Notebook. LSTM chạy trên Kaggle GPU.
+
+### Phân công [ĐÃ CHỐT]
+
+| Thành viên | Phụ trách |
+|---|---|
+| **Thanh Tùng** | Bước 1–4 ở mục 6: notebook 00, code chung, notebook 01, baseline. Model **A (XGBoost + feature)** và **B (XGBoost-raw)** |
+| **Hồng Bảo** | Model **C (LSTM)**, bao gồm sửa notebook LSTM cũ cho khớp các mục đã chốt (mục 10) |
+
+- Code chung trong `src/` do Thanh Tùng phụ trách. Khi thay đổi code chung, phải báo cho cả nhóm, vì cả hai model đều dùng.
+- Pipeline của mỗi model đặt riêng trong `src/pipelines/` (ví dụ `xgboost_*.py`, `lstm_*.py`). Mỗi người chỉ sửa pipeline của mình.
+
+## 2. Dữ liệu
+
+- Nguồn: Kaggle "Hourly Energy Consumption" (robikscube), số liệu gốc từ PJM Interconnection.
+- File: `data/01-raw/PJME_hourly.csv` (4,07 MB, đưa vào repo ngày 30/11/2026).
+  - 2 cột `Datetime`, `PJME_MW` (MW), **145.366 dòng**, không có NaN.
+  - Chuỗi gốc chạy từ 01/01/2002 01:00 đến 03/08/2018 00:00.
+  - File **không sắp theo thời gian**.
+- Thống kê mô tả (dữ liệu gốc, trước tiền xử lý):
+  - Mean 32.080,2 MW · std 6.464,0 MW.
+  - Min 14.544 MW, nhãn gốc 30/10/2012 04:00 (bão Sandy).
+  - Max 62.009 MW, nhãn gốc 02/08/2006 17:00 (nắng nóng).
+- *Các con số trong mục này đã được kiểm tra nhanh bằng pandas ngày 30/11/2026 trên file gốc, và đã được xác nhận lại trong `notebooks/00_data_audit.ipynb`. Code chung vẫn phải in lại để đối chiếu, và số liệu trong báo cáo phải lấy từ code chung.*
+- **Mốc thời gian kiểu hour-ending** (có bằng chứng từ dữ liệu): mốc 01:00 là tải từ 00:00 đến 01:00, mốc 00:00 ngày D+1 là giờ cuối của ngày D. Bằng chứng:
+  - Mùa xuân bị thiếu nhãn 03:00, đúng với khoảng 02:00–03:00 không tồn tại.
+  - Mùa thu bị trùng nhãn 02:00, đúng với khoảng 01:00–02:00 xảy ra hai lần.
+  - So hai giả thuyết trên 21 mốc (17 mốc thiếu mùa xuân và 4 mốc trùng mùa thu): hour-ending khớp **21/21**, hour-beginning khớp **0/21**.
+  - Đối chiếu ngược với lịch DST tự tính: **33/33** lần đổi giờ trong phạm vi dữ liệu có đúng 1 mốc bất thường. Theo chiều xuôi, 33/34 mốc bất thường rơi đúng ngày đổi giờ. Ngoại lệ duy nhất là mốc 10/12/2010 00:00.
+  - File gồm **6.058 khối ngày**. Sau khi trừ 1 giờ, cả 6.058 khối đều nằm gọn trong đúng 1 ngày lịch. 6.056/6.057 ranh giới khối có dạng 00:00 → 01:00, ngoại lệ duy nhất nằm đúng chỗ thiếu mốc 10/12/2010 00:00.
+- **Mốc trùng và thiếu** (đã kiểm tra nhanh, khớp):
+  - 4 mốc trùng, đều lúc 02:00 ngày lùi giờ: 02/11/2014, 01/11/2015, 06/11/2016, 05/11/2017.
+  - 30 mốc thiếu:
+    - 17 mốc 03:00 ngày tiến giờ mùa xuân: tháng 4 các năm 2002–2006, tháng 3 các năm 2007–2018.
+    - 12 mốc 02:00 ngày lùi giờ mùa thu: tháng 10 các năm 2002–2006, tháng 11 các năm 2007–2013.
+    - 1 mốc lẻ 10/12/2010 00:00.
+  - Tháng của các mốc DST đổi đúng vào năm 2007, khớp với lần Mỹ đổi lịch DST. Đây thêm một bằng chứng cho nguyên nhân DST.
+  - Ngày lùi giờ giai đoạn 2002–2013 bị *thiếu* thay vì *trùng*, tức dữ liệu không nhất quán giữa các năm. Nguyên nhân có thể nằm ở bước chuyển đổi của người đăng dataset.
+- **Bão Sandy:** 15 giờ dưới 19.000 MW, tất cả nằm trong 29–31/10/2012 (thuộc tập train; đã kiểm tra nhanh). Đây là sự kiện mất điện có thật, **không phải lỗi đo**. Mất điện sau bão kéo dài nhiều ngày, nên tải có thể còn thấp bất thường sang đầu tháng 11. Ngưỡng 19.000 MW **không** dùng để xác định giai đoạn ảnh hưởng. Giai đoạn đã chốt là 29/10/2012 00:00 → 02/11/2012 23:00, theo nhãn đã trừ 1 giờ (xem mục 4.1).
+- **Gai đơn lẻ:** không có giá trị bằng 0 hay âm, nhưng có **2 gai đơn lẻ năm 2002** lệch hơn 10% so với trung bình của giờ trước và giờ sau (ngưỡng 10% đặt trước, dùng để chọn điểm cần xem lại):
+
+  | Nhãn gốc | Giá trị (MW) | Giờ trước / giờ sau (MW) | Lệch so với trung bình hai giờ kề |
+  |---|---|---|---|
+  | 28/03/2002 18:00 | 34.714 | 29.085 / 31.056 | +15,44% |
+  | 19/11/2002 05:00 | 32.332 | 26.006 / 29.003 | +17,55% |
+
+  - Có 4 điểm vượt ngưỡng, thuộc 2 cụm ứng với 2 gai này. Hai điểm còn lại là giờ ngay trước và ngay sau gai 19/11/2002, vượt ngưỡng vì nằm cạnh gai.
+  - **Nghi là lỗi ghi nhận** vì cùng giờ của hôm trước và hôm sau không có gai như vậy, nhưng chỉ với dữ liệu này thì chưa khẳng định được. **[ĐÃ CHỐT] Giữ nguyên giá trị**, vì chỉ có 2 giờ và đều nằm trong tập train.
+  - Có thể còn gai nhỏ hơn ngưỡng. Ví dụ, điểm 20/07/2003 11:00 (nhãn gốc) lệch 9,63%.
+- Không có dữ liệu thời tiết.
+
+## 3. Bài toán [ĐÃ CHỐT]
+
+- **Day-ahead:** tại cuối ngày D−1, dự báo 24 giá trị tải (MW) của ngày D.
+- Mỗi mẫu là 1 ngày D:
+  - Input: 168 giờ trước ngày D, cộng thông tin lịch.
+  - Output: 24 giờ của ngày D.
+
+## 4. Thống nhất chung
+
+### 4.1 Tiền xử lý (code chung)
+
+1. Parse `Datetime`, sort tăng dần.
+2. Trừ 1 giờ cho toàn bộ index, để mỗi nhãn là giờ bắt đầu và mỗi ngày gồm 00:00 đến 23:00. Chuỗi sau bước này chạy từ 01/01/2002 00:00 đến 02/08/2018 23:00. Bước này phải làm **trước** mọi thao tác dùng `date`, `hour` hoặc ngày lễ.
+3. Mốc trùng: lấy trung bình.
+4. Reindex thành chuỗi giờ liên tục. Mốc thiếu: nội suy tuyến tính.
+5. **Không sửa giá trị giai đoạn Sandy.** Chỉ đánh dấu giai đoạn này bằng hai hằng số trong config, theo nhãn đã trừ 1 giờ. **[ĐÃ CHỐT, 30/11/2026]**
+   - **`SANDY_START = 2012-10-29 00:00`**
+   - **`SANDY_END = 2012-11-02 23:00`**
+
+   Tiêu chí dưới đây được ghi vào notebook **trước khi** tính và vẽ (mục 7.1 của `notebooks/00_data_audit.ipynb`):
+   - **Dữ liệu:** nhãn đã trừ 1 giờ, chỉ dùng đến hết tập train (31/12/2015). Mốc Sandy quyết định mẫu train, nên dùng val/test để chọn mốc là rò rỉ dữ liệu.
+   - **Khoảng xét:** 25/10–10/11/2012.
+   - **7 năm tham chiếu:** 2007–2010 và 2013–2015. Bỏ 2012 vì là năm đang xét. Bỏ 2011 vì cuối tháng 10/2011 có bão tuyết gây mất điện, có thể kéo cận dưới xuống. Các năm từ 2007 có cùng luật DST với 2012.
+   - **Cách căn ngày:** theo số ngày tính từ Chủ nhật đầu tiên của tháng 11 (năm 2012 là 4/11). Cách này khớp cả thứ trong tuần lẫn ngày lùi giờ, và ngày dương lịch lệch tối đa 3 ngày.
+   - **Chỉ số:** `r(d)` = tải trung bình ngày d / tải trung bình **7 ngày ứng với 18–24/10/2012** trong cùng năm. Cửa sổ quy đổi này có đủ 7 thứ và không giao với khoảng xét.
+   - **Ngày bất thường:** `r(d)` năm 2012 thấp hơn (trung bình − **1 SD**) của `r(d)` ở 7 năm tham chiếu, tính riêng cho từng ngày đã căn (`ddof=1`). Các ngày khác là ngày bình thường, kể cả khi cao hơn dải.
+   - **Ngày neo:** ngày trong khoảng xét có `r(d)` thấp hơn trung bình tham chiếu nhiều nhất. Nếu ngày này không bất thường thì không đề xuất mốc và báo lại.
+   - **Quy tắc đối xứng:** từ ngày neo đi về hai phía, mỗi phía kết thúc khi gặp **2 ngày bình thường liên tiếp**. START là 00:00 của ngày bất thường xa nhất về phía trước, END là 23:00 của ngày bất thường xa nhất về phía sau. Lý do: với 1 SD, nếu `r(d)` gần phân phối chuẩn thì mỗi ngày bình thường có khoảng 16% khả năng nằm dưới cận dưới. Nếu lấy ngày bất thường cuối cùng bất kể ngày bình thường xen giữa, nhiễu sẽ quyết định END.
+   - **Chạm biên** (hết khoảng xét mà chưa gặp đủ 2 ngày bình thường liên tiếp): phía sau thì mở rộng phần tính đến 17/11, nếu vẫn chưa đủ thì không tự kết luận. Phía trước thì không mở rộng và không tự kết luận. Phương án chính không chạm biên.
+   - **Không dùng để chọn mốc:** ngưỡng 19.000 MW và tuần 22–28/10/2012. Tuần này giao với khoảng xét và ngày 28/10 có thể đã bị ảnh hưởng, nên chỉ vẽ để đối chiếu.
+
+   **Kết quả:** ngày neo là 30/10/2012, có `r(d)` thấp hơn trung bình tham chiếu 29,8%. Năm ngày bất thường là 29/10–02/11. Biểu đồ: `results/figures/00_sandy.png`.
+
+   **Độ nhạy** (chỉ để tham khảo, không dùng để đổi tiêu chí sau khi xem kết quả):
+
+   | Phương án | START → END (ngày, 2012) | Số mẫu train bị loại |
+   |---|---|---|
+   | **Chính: 1 SD, quy tắc đối xứng** | **29/10 → 02/11** | **12** |
+   | Quy tắc END cũ (ngày bất thường cuối cùng) | 29/10 → 02/11 | 12 |
+   | Thêm 2002–2006 (không khớp ngày lùi giờ) | 29/10 → 02/11 | 12 |
+   | Cận dưới = min các năm tham chiếu | 29/10 → 01/11 | 11 |
+   | Ngưỡng 2 SD | 29/10 → 31/10 | 10 |
+   | Không quy đổi (dùng MW trực tiếp) | 27/10 → 02/11 | 14 |
+
+   Phương án chính cho khoảng dài hơn hai phương án có cận dưới thấp hơn (2 SD và min), đúng nguyên tắc **khi chưa chắc thì chọn mốc dài hơn**. Phương án không quy đổi cho START sớm hơn, nhưng lẫn cả chênh lệch mức tải giữa các năm nên không dùng để đổi mốc.
+6. Bỏ các ngày không đủ 24 giờ (bước an toàn; sau bước 2 thì ngày đầu và ngày cuối đều đủ).
+7. Kiểm tra cuối: index tăng dần, không trùng, không NaN, mỗi ngày đủ 24 giờ. In số mốc trùng/thiếu đã xử lý để đối chiếu với mục 2.
+
+Kết quả là 1 file sạch trong `data/02-preprocessed/`. Không ai tự tiền xử lý riêng.
+
+**Bằng chứng cho từng bước** (thể hiện trong `notebooks/00_data_audit.ipynb`, trên dữ liệu gốc; riêng phần chọn mốc Sandy dùng nhãn đã trừ 1 giờ):
+
+| Bước | Bằng chứng cần có |
+|---|---|
+| 1. Sort | `is_monotonic_increasing = False`; các dòng đầu file bắt đầu từ 31/12/2002 |
+| 2. Trừ 1 giờ | Thứ tự dòng trong file được nhóm theo khối ngày 01:00 → 00:00 hôm sau. Mốc thiếu mùa xuân là 03:00, mốc trùng mùa thu là 02:00. Ngày của các mốc khớp chính xác với lịch DST của Mỹ, tức là đổi theo luật năm 2007. Kết quả: 6.058/6.058 khối nằm gọn trong 1 ngày sau khi trừ 1 giờ, 33/33 lần đổi giờ có đúng 1 mốc bất thường, hour-ending khớp 21/21 còn hour-beginning khớp 0/21 |
+| 3. Gộp trùng bằng trung bình | Bảng 4 mốc trùng kèm 2 giá trị và độ lệch %. Đây là 2 giờ đo thật của giờ bị lặp. MW là công suất trung bình trong giờ, nên lấy trung bình là hợp lý, còn cộng lại thì sai |
+| 4. Reindex và nội suy | Bảng 30 mốc thiếu cho thấy mỗi chỗ chỉ thiếu 1 giờ lẻ, không có đoạn thiếu dài (in độ dài các đoạn thiếu liên tiếp) |
+| 5. Sandy | 15 giờ dưới 19.000 MW chỉ nằm trong 29–31/10/2012. Kèm biểu đồ 25/10–10/11/2012 so với mốc tham chiếu, và tiêu chí được ghi **trước** khi vẽ. Kết quả: 5 ngày bất thường, 29/10–02/11/2012 |
+| Outlier: không sửa | Histogram, boxplot, top 10 giá trị thấp nhất và cao nhất kèm thời điểm. Không có giá trị 0 hay giá trị âm. **Có 2 gai đơn lẻ** vượt ngưỡng xem lại 10%: 28/03/2002 18:00 (+15,44%) và 19/11/2002 05:00 (+17,55%), theo nhãn gốc. Giữ nguyên giá trị (mục 2). Theo quy tắc 1,5×IQR, 3.450 giờ vượt cận trên, phần lớn vào mùa hè; 5 giờ dưới cận dưới đều thuộc ngày 30/10/2012 (nhãn gốc). Các điểm này không mặc định là lỗi |
+
+### 4.2 Chia dữ liệu [ĐÃ CHỐT]
+
+| Tập | Ngày D được dự báo | Dùng để |
+|---|---|---|
+| Train | 2002 → 31/12/2015 | Huấn luyện |
+| Validation | 01/01/2016 → 31/12/2016 | Tune, early stopping |
+| Test | 01/01/2017 → 02/08/2018 | Đánh giá 1 lần cuối |
+
+- Chia theo ngày D, tức ngày của nhãn, không shuffle.
+- Phần input 168 giờ của các ngày đầu tập val và test được lấy từ giai đoạn liền trước. Điều này hợp lệ vì phần đó chỉ là input, không phải nhãn.
+- Ngày train đầu tiên là ngày đầu có đủ 7 ngày quá khứ.
+- **Loại mẫu Sandy:** bỏ khỏi tập train mọi mẫu có ngày D *hoặc* cửa sổ input 168 giờ giao với khoảng [`SANDY_START`, `SANDY_END`]. Tức là các ngày D từ ngày của `SANDY_START` đến ngày của `SANDY_END` + 7 ngày. Với mốc đã chốt, **12 ngày D bị loại: từ 29/10/2012 đến 09/11/2012** (tính cả hai đầu). Áp dụng cho cả A, B, C và baseline.
+- Các mốc split và mốc Sandy đặt trong `config/`, không hard-code trong notebook.
+
+### 4.3 Thông tin đầu vào [ĐÃ CHỐT]
+
+- Cửa sổ quá khứ: 168 giờ, kết thúc lúc 23:00 ngày D−1.
+- Lịch: lấy từ module `calendar_features` (code chung). Module xuất **cả dạng thô lẫn dạng sin/cos**:
+
+| Dạng | Cột |
+|---|---|
+| Thô | `hour`, `dayofweek`, `month`, `dayofyear`, `is_weekend`, `is_holiday` |
+| Sin/cos | `hour_sin`, `hour_cos` (chu kỳ 24) · `dow_sin`, `dow_cos` (chu kỳ 7) · `doy_sin`, `doy_cos` (chu kỳ 365,25) |
+
+- **Quy tắc: model được chọn cột theo tên trong config, không được tự biến đổi feature lịch.** XGBoost dùng dạng thô. LSTM dùng sin/cos cộng các cờ `is_weekend`, `is_holiday`.
+- `is_holiday`: chỉ dùng `pandas.tseries.holiday.USFederalHolidayCalendar`, tính trên index đã trừ 1 giờ. Không dùng thư viện `holidays`.
+- Chưa dùng biến ngoài như nhiệt độ. Nếu thêm sau thì thêm cho cả 2 model.
+- **Quy tắc công bằng:** mọi feature của XGBoost phải tính được từ cửa sổ 168 giờ và thông tin lịch. Cụ thể:
+  - Không dùng `lag_364`.
+  - Không dùng lag < 24 giờ.
+  - Rolling và các thống kê chỉ tính đến hết ngày D−1.
+
+### 4.4 Đánh giá (code chung)
+
+- Metric tính trên MW (LSTM phải inverse-transform trước): **MAPE** (chính), MAE, RMSE.
+- File dự báo: `predictions/<model>[_seed<k>].csv`, gồm các cột `datetime, y_true, y_pred`, phủ đúng tập ngày đánh giá.
+- Hàm evaluate chung trả về:
+  - Metric tổng trên cả tập test.
+  - **MAPE riêng năm 2017.** Năm này đủ 12 tháng nên không bị lệch mùa. Tập test 19 tháng có tháng 1–7 xuất hiện 2 lần, nên MAPE tổng bị lệch về nửa đầu năm.
+  - Metric theo giờ trong ngày (0–23, theo nhãn đã trừ 1 giờ).
+  - Metric theo mùa, gom theo **tháng, không theo năm**: DJF = {12, 1, 2}, MAM = {3, 4, 5}, JJA = {6, 7, 8}, SON = {9, 10, 11}.
+  - Metric trên ngày lễ và ngày thường.
+  - Metric trên **ngày cao điểm**, tức 5% *số ngày* có tải đỉnh ngày (max của 24 giờ thực tế) cao nhất trong tập đánh giá. Metric tính trên cả 24 giờ của các ngày đó.
+- Baseline seasonal naive (ŷ = tải cùng giờ 7 ngày trước) do code chung tạo.
+
+### 4.5 Quy ước thực nghiệm [ĐÃ CHỐT]
+
+- Chỉ tune trên validation. Không xem kết quả test cho đến khi chốt model.
+- Không retrain trên train+val. Model cuối là model train trên train, **early stopping trên val**. Áp dụng cho cả XGBoost và LSTM.
+- **Loss là một cấu hình được tune trên val**, cho cả hai model. XGBoost chọn giữa `reg:squarederror` và `reg:absoluteerror`, LSTM chọn giữa MSE và MAE. Ghi rõ lựa chọn cuối.
+- **Ngân sách tune:** ghi dải tham số đã thử và **số cấu hình đã thử** (đếm theo cấu hình, không đếm theo số lần train) cho **A, B và C**. Ba model nên có số cấu hình tương đương.
+- **Seed:**
+  - Khi tune: mỗi cấu hình chạy **1 seed (42)**.
+  - Nếu 2–3 cấu hình tốt nhất có MAPE trên val sát nhau, chạy lại riêng các cấu hình đó với 3 seed (42, 43, 44), rồi chọn theo MAPE trung bình.
+  - Cấu hình cuối: LSTM chạy **3 seed (42, 43, 44)**, báo cáo mean ± std.
+  - XGBoost chạy 1 seed (42) nếu `subsample = colsample_bytree = 1`. Nếu dùng subsampling thì áp dụng quy tắc giống LSTM.
+- `requirements.txt` chung, cố định phiên bản. Đường dẫn dữ liệu đặt trong `config/` để chạy được cả local lẫn Kaggle.
+- Ghi kết quả vào `results/results.csv`, gồm các cột: model, config, loss, seed, số cấu hình đã thử, MAPE/MAE/RMSE trên val và test, MAPE năm 2017, thời gian train, phần cứng.
+
+## 5. Mô hình
+
+| Mã | Mô hình | Input | Vai trò |
+|---|---|---|---|
+| Baseline | Seasonal naive | Tải tuần trước | Mốc tham chiếu (bắt buộc) |
+| A | XGBoost + feature | Feature tự thiết kế | Mô hình chính 1 |
+| C | LSTM | Chuỗi 168 giờ + lịch | Mô hình chính 2 |
+| B | XGBoost-raw | Giống hệt input của LSTM | Ablation, làm sau |
+
+### A. XGBoost (thiết kế ban đầu)
+
+- 1 model chung. Mỗi dòng dữ liệu là 1 giờ (D, h) cần dự báo.
+- Feature:
+  - `lag_24`, `lag_48`, `lag_168`, tính theo giờ đích.
+  - Trung bình cùng giờ trong 7 ngày qua.
+  - Mean, max, min của ngày D−1.
+  - Tải lúc 23:00 ngày D−1.
+  - Lịch dạng thô của giờ đích (từ `calendar_features`).
+- Early stopping trên val. Loss và seed theo mục 4.5.
+- Bộ feature là tham số cấu hình, để chạy B chỉ cần đổi config.
+
+### C. LSTM (thiết kế ban đầu)
+
+- `X_seq`: (N, 168, n_feat). Mỗi bước gồm tải đã scale, `hour_sin/cos`, `dow_sin/cos`, `is_holiday`, `is_weekend`.
+- `X_day`: (N, k). Lịch của ngày D, lấy từ `calendar_features`: `dow_sin/cos`, `doy_sin/cos`, `is_holiday`, `is_weekend`.
+- `y`: (N, 24).
+- Kiến trúc: LSTM (1–2 lớp, khoảng 64 unit) đọc `X_seq`, nối với `X_day`, qua Dense, rồi Dense(24). Optimizer Adam, early stopping trên val. Loss và seed theo mục 4.5.
+- **Scaler:** dùng `StandardScaler`.
+  - **Chỉ áp dụng cho cột tải.** Feature lịch giữ nguyên, vì đã nằm trong [-1, 1] hoặc là cờ 0/1, và mục 4.3 không cho tự biến đổi feature lịch.
+  - **Dữ liệu để fit:** mọi giờ có nhãn ≤ 31/12/2015 23:00 (nhãn đã trừ 1 giờ), **trừ** các giờ trong [`SANDY_START`, `SANDY_END`], tức 120 giờ từ 29/10/2012 00:00 đến 02/11/2012 23:00.
+  - Các giờ của những ngày D bị loại nhưng nằm ngoài khoảng Sandy (03/11–09/11/2012) **vẫn được dùng để fit scaler** vì nằm ngoài khoảng [`SANDY_START`, `SANDY_END`] đã chốt.
+  - `y` dùng cùng scaler với cột tải trong `X_seq`; dự báo phải inverse-transform về MW trước khi tính metric (mục 4.4). **(chờ Hồng Bảo xác nhận)**
+  - Không dùng MinMaxScaler, vì MinMaxScaler phụ thuộc vào đúng 2 giá trị cực trị nên nhạy với đỉnh hiếm (62.009 MW tháng 08/2006). StandardScaler ổn định hơn. Lựa chọn scaler không phải yếu tố quyết định kết quả (nhận định khi thiết kế, chưa kiểm chứng bằng thực nghiệm).
+- Lưu lại `X_seq`, `X_day`, `y` để dùng cho B.
+
+### B. XGBoost-raw (làm trước khi viết phần phân tích)
+
+- Input: 168 giá trị tải thô trong cửa sổ, lịch của ngày D, và giờ đích. Tức là đúng thông tin LSTM có, không có feature tự thiết kế.
+- Tune với ngân sách tương đương A.
+- Cách đọc kết quả:
+  - A so với B cho thấy tác động của feature engineering.
+  - B so với C cho thấy tác động của loại model.
+
+## 6. Code chung (viết trước khi tách việc)
+
+| Module | Input | Output |
+|---|---|---|
+| `preprocess` | `data/01-raw/PJME_hourly.csv` | File sạch trong `data/02-preprocessed/` |
+| `calendar_features` | DatetimeIndex | DataFrame feature lịch, cả dạng thô lẫn sin/cos (mục 4.3) |
+| Config | — | Mốc split, mốc Sandy, đường dẫn, seed, danh sách cột feature của từng model |
+| `make_samples` (gợi ý) | Chuỗi sạch + config | Danh sách ngày D hợp lệ theo từng tập (đã loại Sandy) |
+| `evaluate` + seasonal naive | `predictions/*.csv` | Bảng metric theo mục 4.4 |
+
+### Thứ tự thực hiện
+
+1. **`notebooks/00_data_audit.ipynb`** trên dữ liệu gốc. Đưa ra bằng chứng cho từng bước tiền xử lý (bảng ở mục 4.1) và chốt mốc Sandy. Làm được ngay vì chỉ đọc file, không cần code chung.
+2. **`config`, `preprocess`, `calendar_features`, `requirements.txt`.** Report của `preprocess` phải in lại đúng các con số trong notebook 00.
+3. **`notebooks/01_eda.ipynb`** trên chuỗi sạch (đã trừ 1 giờ), dùng `calendar_features`. Đưa ra bằng chứng cho lựa chọn feature và model.
+4. **`make_samples`, `evaluate`, baseline.**
+
+Sau bước 4 mới tách việc làm model A và C.
+
+### Notebook EDA (`01_eda.ipynb`): mỗi biểu đồ gắn với một quyết định
+
+| Biểu đồ | Dùng để |
+|---|---|
+| Toàn chuỗi; trung bình theo năm | Xu hướng dài hạn. XGBoost không ngoại suy được, nên cần biết mức tải của tập test có nằm ngoài khoảng đã thấy khi train không |
+| Boxplot theo giờ, thứ, tháng | Lý do dùng feature lịch |
+| ACF | Lý do chọn lag 24 và lag 168 |
+| Ngày lễ so với ngày thường | Lý do có `is_holiday` |
+| Histogram | Phân phối giá trị |
+
+Không vẽ biểu đồ theo giờ, thứ hay ngày lễ trên dữ liệu gốc, vì nhãn gốc lệch 1 giờ.
+
+## 7. Cấu trúc repo
+
+```
+PJME/
+├── CLAUDE.md                # Context và quy tắc cho coding agent
+├── README.md                # Giới thiệu dự án, cách bắt đầu
+├── config/                  # Mốc split, mốc Sandy, đường dẫn, seed, cột feature
+├── data/
+│   ├── 01-raw/              # PJME_hourly.csv gốc (không sửa)
+│   └── 02-preprocessed/     # Chuỗi sạch do preprocess tạo
+├── docs/                    # Tài liệu của nhóm (file này)
+├── entrypoint/              # Script chạy từ dòng lệnh
+├── notebooks/               # Gọi lại code trong src/, không viết lại
+│   ├── 00_data_audit.ipynb  # Kiểm tra dữ liệu gốc → bằng chứng cho tiền xử lý
+│   └── 01_eda.ipynb         # EDA trên chuỗi sạch → bằng chứng cho feature/model
+├── src/                     # Code chung: preprocess, calendar_features, make_samples, evaluate
+│   └── pipelines/           # Pipeline train/predict của từng model
+├── tests/                   # Kiểm tra cho code chung
+├── predictions/             # <model>[_seed<k>].csv
+└── results/
+    ├── results.csv          # Bảng kết quả chung
+    └── figures/             # Biểu đồ cho báo cáo
+```
+
+## 8. Báo cáo
+
+- Thang điểm gồm Introduction 10%, Dataset 20%, Methodology 25%, Evaluation 25%, Conclusion 10%, **Time managing 10%**. Tổng 100%.
+- Lưu ý khi viết:
+  - Mọi con số về dữ liệu (số dòng, mốc trùng/thiếu, min/max) phải lấy từ code của nhóm.
+  - Phần Dataset nên trình bày rõ:
+    - Bằng chứng hour-ending.
+    - Chi tiết mốc trùng/thiếu theo DST và việc dữ liệu không nhất quán giữa 2002–2013 và 2014–2017.
+    - Cách xử lý Sandy: loại mẫu chứ không sửa giá trị. Kèm biểu đồ so với mốc tham chiếu và **một câu giải thích vì sao chọn `SANDY_START`/`SANDY_END`**, theo tiêu chí ở mục 4.1. Câu dùng cho báo cáo (nguyên văn từ mục 7.6 của notebook 00):
+
+      > "Giai đoạn chịu ảnh hưởng của bão Sandy được xác định từ 00:00 ngày 29/10/2012 đến 23:00 ngày 02/11/2012 (nhãn giờ bắt đầu) theo tiêu chí đặt trước khi vẽ: từ ngày tải giảm mạnh nhất (30/10/2012), giai đoạn được mở rộng về hai phía đến khi gặp 2 ngày bình thường liên tiếp, trong đó ngày bất thường là ngày có tải trung bình, sau khi chia cho tải trung bình của tuần 18–24/10 (hoặc tuần tương ứng ở mỗi năm tham chiếu), thấp hơn trung bình trừ 1 độ lệch chuẩn của cùng kỳ 7 năm tham chiếu (2007, 2008, 2009, 2010, 2013, 2014, 2015)."
+
+    - Ghi chú về các ngày **06–09/11/2012**: tải trung bình ngày **cao hơn** dải tham chiếu. So với trung bình tham chiếu, mức cao hơn lần lượt là 9,3%, 14,0%, 9,0% và 4,9%. Tiêu chí chỉ xét phía thấp nên vẫn coi đây là các ngày bình thường. Không có dữ liệu thời tiết nên không tách được ảnh hưởng của thời tiết và mất điện. Vì vậy, **không viết rằng điện đã được khôi phục hoàn toàn sau 02/11**. Cả 4 ngày đều nằm trong 12 ngày D bị loại, nhưng vẫn có trong cửa sổ input của một số ngày D từ 10/11/2012.
+    - Hai gai đơn lẻ năm 2002 (mục 2): nghi là lỗi ghi nhận, giữ nguyên giá trị. Không viết "không có đỉnh đột biến".
+  - Nhận xét giờ đỉnh/giờ đáy lấy từ biểu đồ vẽ sau khi đã trừ 1 giờ.
+  - Khi nêu thời điểm min/max, dùng nhãn sau khi trừ 1 giờ hoặc ghi dạng khoảng giờ. Ví dụ: min lúc 03:00–04:00 ngày 30/10/2012, max lúc 16:00–17:00 ngày 02/08/2006.
+  - Test là 01/2017 – 08/2018, không phải "test năm 2018". Khi diễn giải MAPE tổng, nêu việc tập test lệch mùa và báo kèm MAPE năm 2017.
+  - Phần feature không có lag 1 năm. Rolling tính đến hết ngày D−1.
+  - Phần thiết lập thí nghiệm ghi rõ quy tắc seed: tune 1 seed, cấu hình cuối 3 seed.
+  - Phần Dataset chia làm 2 phần:
+    - Chất lượng dữ liệu và tiền xử lý: lấy từ notebook 00, mỗi bước xử lý đi kèm bằng chứng.
+    - EDA: lấy từ notebook 01.
+  - Có bảng trước/sau xử lý. Ví dụ: 145.366 dòng, trừ 4 dòng trùng, cộng 30 giờ nội suy, ra 145.392 giờ liên tục (con số cuối cùng lấy từ report của `preprocess`).
+
+## 9. Việc chưa chốt / còn phải làm
+
+- [x] 10% còn lại của rubric: Time managing.
+- [x] Giả định hour-ending: có bằng chứng (code chung xác nhận lại).
+- [x] Liệt kê mốc trùng/thiếu và nguyên nhân (code chung xác nhận lại).
+- [x] Xử lý Sandy: loại mẫu khỏi tập train.
+- [x] Định nghĩa ngày cao điểm, cách gom mùa, loss, ngân sách tune, seed của XGBoost.
+- [x] Quy tắc seed khi tune và đầu ra của `calendar_features`.
+- [x] Đặt `PJME_hourly.csv` vào `data/01-raw/` và kiểm tra nhanh các con số ở mục 2.
+- [x] **Bước 1:** `notebooks/00_data_audit.ipynb`, có biểu đồ Sandy. Đã chốt `SANDY_START`/`SANDY_END` và cách xử lý 2 gai năm 2002 (mục 2, 4.1; xong ngày 30/11/2026).
+- [ ] **Bước 2:** `config`, `preprocess`, `calendar_features`, `requirements.txt`.
+- [ ] Sau bước 2: chạy lại section 7 của notebook 00 bằng chuỗi từ `preprocess` và hằng số từ `config/`, xác nhận ra cùng mốc Sandy.
+- [ ] **Bước 3:** `notebooks/01_eda.ipynb`.
+- [ ] **Bước 4:** `make_samples`, `evaluate`, baseline.
+- [x] Phân công (mục 1).
+- [ ] Hồng Bảo xác nhận quy tắc scale `y`: dùng cùng scaler với cột tải trong `X_seq`, inverse-transform về MW trước khi tính metric (mục 5, phần C).
+- [ ] Sửa notebook `LSTM_PJME_dayahead.ipynb` sau khi có code chung (Hồng Bảo, xem mục 10).
+- [ ] Có thêm Ridge (dùng chung feature với A) hay không.
+- [ ] Mở rộng nếu còn thời gian: thêm nhiệt độ (Meteostat) cho cả 2 model.
+
+## 10. Trạng thái hiện tại
+
+- Đã có dữ liệu gốc `data/01-raw/PJME_hourly.csv` (từ 30/11/2026). Đã xong bước 1 (`notebooks/00_data_audit.ipynb`). Chưa có code chung trong `src/` và `config/`. Việc tiếp theo là bước 2.
+- Notebook `LSTM_PJME_dayahead.ipynb` (chưa đưa vào repo) được viết trước khi có file này, nên **chưa khớp các mục đã chốt**:
+  - Tự tiền xử lý riêng, không trừ 1 giờ.
+  - Split khác (train đến 07/2016).
+  - Dùng thư viện `holidays`.
+  - Không có nhánh `X_day`.
+  - Chỉ chạy 1 seed.
+  - Tên file đầu ra không theo chuẩn.
+- Dùng lại được: cách cắt cửa sổ, kiến trúc, callback, learning curve.
+- Kết quả MAPE 4,97% trên tập dev cũ **không dùng để so sánh**, vì tính theo cách chia khác.
