@@ -28,7 +28,8 @@
 | Input | 168 giờ quá khứ + thông tin lịch |
 | Split | Train 2002–2015 · Val 2016 · Test 01/2017 – 08/2018 |
 | Metric | MAPE (chính), MAE, RMSE |
-| Mô hình | Seasonal naive (baseline) · A: XGBoost + feature · C: LSTM · B: XGBoost-raw (ablation) |
+| Mô hình | Seasonal naive (baseline) · A: XGBoost + feature (chốt feature bằng ablation trên val) · C: LSTM · B: XGBoost-raw (ablation, cột lịch theo C) |
+| Ngân sách tune | 20 cấu hình cho mỗi model (A, B, C) |
 
 ## Cấu trúc thư mục
 
@@ -47,7 +48,9 @@ PJME/
 │   ├── ke-hoach-thuc-nghiem.md
 │   └── huong-dan-lam-viec.md
 ├── entrypoint/              # Script chạy từ dòng lệnh
-├── notebooks/               # 00_data_audit (dữ liệu gốc), 01_eda (chuỗi sạch)
+├── notebooks/
+│   ├── 00_data_audit.ipynb  # Kiểm tra dữ liệu gốc → bằng chứng cho tiền xử lý
+│   └── 01_eda.ipynb         # Khám phá chuỗi sạch → feature ứng viên, hình cho báo cáo
 ├── src/                     # Code chung: preprocess, calendar_features, make_samples, evaluate
 │   └── pipelines/           # Pipeline train/predict của từng model
 ├── tests/
@@ -72,12 +75,14 @@ PJME/
 1. `notebooks/00_data_audit.ipynb`: kiểm tra dữ liệu gốc để có bằng chứng cho từng bước tiền xử lý, và chốt mốc bão Sandy.
 2. Code chung đợt 1: `config`, `preprocess`, `calendar_features`, `requirements.txt`.
 3. Code chung đợt 2: `make_samples`, `evaluate` kèm seasonal naive. Xong thì push và bàn giao.
-4. Làm song song:
-   - Thanh Tùng làm XGBoost (A), Hồng Bảo làm LSTM (C).
-   - `notebooks/01_eda.ipynb`: EDA trên chuỗi sạch để có bằng chứng cho feature và model. Chưa dùng test.
-5. Làm XGBoost-raw (B) để làm ablation.
-6. Chốt cả A, B, C, rồi mới đánh giá trên test (mục 4.5 của docs).
-7. Tổng hợp kết quả từ các file `results/<model>.csv` và viết báo cáo.
+4. `notebooks/01_eda.ipynb`: khám phá dữ liệu train để tìm **feature ứng viên** kèm bằng chứng, và chuẩn bị hình cho báo cáo. Notebook không chốt feature; val chỉ dùng để kiểm tra ngoại suy; không dùng test. Bước này có thể làm song song với model.
+5. Code chung đợt 3: thêm 6 cột ngày đặc biệt vào `calendar_features` và nhóm metric ngày đặc biệt vào `evaluate`.
+6. Làm model, A và C có thể làm song song, mỗi model có ngân sách 20 cấu hình:
+   - **A (XGBoost, Thanh Tùng):** chốt feature bằng ablation cộng dồn trên val, theo thứ tự ở mục 4.5 của docs. Bước thử nhóm 6 cột cần có code chung đợt 3.
+   - **C (LSTM, Hồng Bảo):** được quyền dùng thêm 6 cột ngày đặc biệt sau khi có code chung đợt 3.
+   - **B (XGBoost-raw, Thanh Tùng):** chỉ tune sau khi chốt C, vì B dùng các cột lịch theo C.
+7. Chốt cả A, B, C, rồi mới đánh giá trên test (mục 4.5 của docs).
+8. Tổng hợp kết quả từ các file `results/<model>.csv` và viết báo cáo.
 
 ## Làm việc với coding agent
 
@@ -94,5 +99,7 @@ PJME/
 - Đã xong bước 1: `notebooks/00_data_audit.ipynb` (bằng chứng cho từng bước tiền xử lý, đã chốt mốc Sandy).
 - Đã xong bước 2: `config`, `preprocess`, `calendar_features`, test và requirements (phiên bản tạm thời, sẽ chốt theo Kaggle).
 - Đã xong code bước 3: `make_samples`, `evaluate`, seasonal naive và test. Chưa tính metric trên test.
-- Việc tiếp theo: push và bàn giao, rồi làm song song model và bước 4 (`notebooks/01_eda.ipynb`).
+- Đã xong bước 4: `notebooks/01_eda.ipynb` và 13 hình `results/figures/01_*.png`, trong đó 6 hình được chọn cho phần Dataset của báo cáo.
+- Chưa có code model. Chưa có 6 cột ngày đặc biệt và nhóm metric ngày đặc biệt.
+- Việc tiếp theo: bước 5 (code chung đợt 3), và làm model A, C.
 - Chi tiết xem mục 9 và 10 của `docs/ke-hoach-thuc-nghiem.md`.

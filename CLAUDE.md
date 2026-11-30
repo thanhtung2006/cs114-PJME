@@ -10,7 +10,7 @@ Hướng dẫn cho coding agent khi làm việc trong repo này. Đọc file nà
   - **Baseline:** seasonal naive (cùng giờ tuần trước).
   - **A:** XGBoost + feature engineering (mô hình chính 1). Bộ 5A trong docs là bộ khởi điểm, feature cuối được chốt bằng ablation trên val.
   - **C:** LSTM (mô hình chính 2).
-  - **B:** XGBoost-raw, dùng 168 giá trị tải thô, đúng các cột lịch mà cấu hình cuối của C dùng (ở dạng thô, luôn giữ `hour` của giờ đích) và 7 cờ `is_holiday` của các ngày D−1 đến D−7, không có feature tự thiết kế (ablation, chỉ tune sau khi chốt C).
+  - **B:** XGBoost-raw, dùng 168 giá trị tải thô, các cột lịch dạng thô tương ứng với cột mà cấu hình cuối của C dùng (theo thiết kế hiện tại: `hour`, `dayofweek`, `dayofyear`, `is_weekend`, `is_holiday`, không có `month`; thêm cột ngày đặc biệt nếu C dùng; luôn giữ `hour` của giờ đích) và 7 cờ `is_holiday` của các ngày D−1 đến D−7, không có feature tự thiết kế (ablation, chỉ tune sau khi chốt C).
 
 ## Phân công
 
@@ -38,8 +38,8 @@ Hướng dẫn cho coding agent khi làm việc trong repo này. Đọc file nà
 - **Input chung (mục 4.3):** cửa sổ 168 giờ kết thúc lúc 23:00 ngày D−1, cộng feature lịch từ module `calendar_features`.
 - **XGBoost:** không dùng lag < 24 giờ, không dùng `lag_364`, rolling chỉ tính đến hết ngày D−1. Nếu biến đổi target thì phải đổi dự báo về MW trước khi tạo file dự báo và đánh giá.
 - **Feature lịch:** chỉ chọn cột theo tên trong config, không tự biến đổi. `is_holiday = 1` nếu là ngày lễ thật **hoặc** ngày nghỉ bù, cả hai chỉ lấy từ các quy tắc của `USFederalHolidayCalendar`.
-- **6 cột ngày đặc biệt (mục 4.3): đã chốt kế hoạch, CHƯA CÀI ĐẶT.** Đó là: hôm qua là lễ, sau Lễ Tạ ơn, 24/12, 26–31/12, lễ lớn, số ngày lễ trong D−1…D−7. Các cột sẽ được thêm vào `calendar_features` ở bước 5, sau khi gộp nhánh `eda`. Đây là cột chung: A thử trong ablation, C được quyền dùng qua `X_day`, B theo C. **Không model nào tự tạo cờ riêng, và không thêm cờ cần lịch D+1.**
-- **Thứ tự thực hiện (mục 6):** (1) 00_data_audit → (2) config/preprocess/calendar_features → (3) make_samples/evaluate/baseline, rồi bàn giao → (4) 01_eda, làm song song với model → (5) thêm 6 cột ngày đặc biệt vào `calendar_features`, sau khi gộp nhánh `eda`. Notebook 01 chỉ dùng train để tìm feature **ứng viên**, không chốt feature; kiểm tra ngoại suy bằng val. Phần có test chỉ làm sau khi mở test. Biểu đồ theo giờ, thứ hay ngày lễ chỉ được vẽ trên chuỗi sạch, không vẽ trên dữ liệu gốc.
+- **6 cột ngày đặc biệt (mục 4.3): đã chốt kế hoạch, CHƯA CÀI ĐẶT.** Đó là: hôm qua là lễ, sau Lễ Tạ ơn, 24/12, 26–31/12, lễ lớn, số ngày lễ trong D−1…D−7. Các cột sẽ được thêm vào `calendar_features` ở bước 5, sau khi gộp nhánh `eda`. Đây là cột chung: A thử trong ablation, C được quyền dùng qua `X_day`, B theo C. "Hôm qua là lễ" là `is_holiday` của D−1, bật bất kể D có là lễ hay không. Cột số ngày lễ giữ số nguyên, không scale. **Không model nào tự tạo cờ riêng, và không thêm cờ cần lịch D+1.**
+- **Thứ tự thực hiện (mục 6):** (1) 00_data_audit → (2) config/preprocess/calendar_features → (3) make_samples/evaluate/baseline, rồi bàn giao → (4) 01_eda, làm song song với model → (5) thêm 6 cột ngày đặc biệt vào `calendar_features` và nhóm metric ngày đặc biệt vào `evaluate`, sau khi gộp nhánh `eda`. Notebook 01 chỉ dùng train để tìm feature **ứng viên**, không chốt feature; kiểm tra ngoại suy bằng val. Phần có test chỉ làm sau khi mở test. Biểu đồ theo giờ, thứ hay ngày lễ chỉ được vẽ trên chuỗi sạch, không vẽ trên dữ liệu gốc.
 - **Đánh giá (mục 4.4):** metric tính trên MW (MAPE là chính, kèm MAE, RMSE), qua hàm `evaluate` chung. Không tính các giờ có `imputed` khác 0.
 - **Thực nghiệm (mục 4.5):**
   - Chỉ tune trên val. Không chạm vào test trước khi chốt model.
@@ -47,8 +47,8 @@ Hướng dẫn cho coding agent khi làm việc trong repo này. Đọc file nà
   - Chọn cấu hình theo `overall` MAPE trên val. Early stopping dùng loss của model trên val. Giờ có `imputed` khác 0 vẫn dùng khi train và early stopping.
   - Ghi kết quả bằng `log_result` vào `results/<model>.csv`, chỉ thêm dòng.
   - **Ngân sách: 20 cấu hình cho mỗi model (A, B, C)**, tính cả ablation feature (gồm cấu hình mốc), tune tham số và loss. Chạy lại cùng cấu hình với seed khác thì không tính thêm.
-  - **Ablation của A**, theo thứ tự: target `y / M(1)` → nhóm 6 cột ngày đặc biệt → nhóm xu hướng → bỏ `lag_168`. Không thử nhóm EWMA.
-  - **Luật giữ nhóm 6 cột của A** (đặt trước): thử cả nhóm cùng lúc. Chỉ giữ nếu trên val `overall` MAPE không tăng **và** MAPE nhóm ngày lễ giảm. Trước khi chạy ablation, xem các điểm cần làm rõ ở mục 9.
+  - **Ablation của A làm cộng dồn** (mỗi bước so với cấu hình đang giữ, đạt thì giữ rồi mới sang bước sau), theo thứ tự: target `y / M(1)` → nhóm 6 cột ngày đặc biệt → nhóm xu hướng → bỏ `lag_168`. Không thử nhóm EWMA.
+  - **Luật giữ nhóm 6 cột của A** (đặt trước): thử cả nhóm cùng lúc. Chỉ giữ nếu trên val `overall` MAPE không tăng **và** MAPE nhóm **ngày đặc biệt** giảm. Nhóm này gồm các ngày là lễ hoặc có ít nhất 1 trong 5 cờ bật (không tính cột số ngày lễ). `evaluate` **chưa có** nhóm này, sẽ thêm ở bước 5. Không tự tính bằng cách khác.
   - Không retrain trên train+val. Early stopping trên val.
   - Seed: khi tune chạy 1 seed (42). Cấu hình cuối của LSTM chạy 3 seed (42, 43, 44).
 
@@ -101,5 +101,5 @@ results/figures/        # Biểu đồ cho báo cáo
 - **Đã xong code bước 3** (30/11/2026): `src/make_samples.py`, `src/evaluate.py`, `entrypoint/run_baseline.py` và test. Tạo lại dự báo naive: `python entrypoint/run_baseline.py` (chỉ in metric trên val). **Chưa tính metric trên test**, `FINAL_MODELS` đang trống.
   - Code bước 1–3 đã push lên `main`. Việc bàn giao cho Hồng Bảo đang chờ Bảo xác nhận.
 - **Đã xong bước 4** (30/11/2026): `notebooks/01_eda.ipynb` (nhánh `eda`) và 13 hình `results/figures/01_*.png`. Kết quả, danh sách ứng viên và 6 hình cho báo cáo đã được duyệt. Mục 5.2 của notebook là đề xuất trước khi chốt; kế hoạch ablation chính thức ở mục 4.5 của docs.
-- Chưa có code model. `calendar_features` chưa có 6 cột ngày đặc biệt.
+- Chưa có code model. `calendar_features` chưa có 6 cột ngày đặc biệt, `evaluate` chưa có nhóm metric ngày đặc biệt.
 - Việc tiếp theo: **gộp nhánh `eda` vào `main` qua pull request, rồi làm bước 5** (xem mục 4.3, 6 và 9 trong `docs/ke-hoach-thuc-nghiem.md`).

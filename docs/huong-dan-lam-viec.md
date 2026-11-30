@@ -1,6 +1,6 @@
 # Hướng dẫn làm việc cho thành viên mới
 
-> Cập nhật: 30/11/2026, theo docs bản 11. Trước mắt dành cho **Hồng Bảo** (model C, LSTM).
+> Cập nhật: 30/11/2026, theo docs bản 12. Trước mắt dành cho **Hồng Bảo** (model C, LSTM).
 >
 > File này chỉ tóm tắt. **Nguồn sự thật là [ke-hoach-thuc-nghiem.md](ke-hoach-thuc-nghiem.md)**, trong file này gọi là **KH** (ví dụ "KH 4.2" là mục 4.2). Nếu hai file khác nhau thì làm theo KH và báo lại.
 
@@ -211,11 +211,12 @@ save_predictions(pred, "lstm", "val", clean, seed=cfg.SEED)  # predictions/lstm_
 - **Scaler:** dùng `StandardScaler`, **chỉ cho cột tải**. Fit trên mọi giờ đến hết 31/12/2015 23:00, **trừ 120 giờ Sandy**. Các giờ từ 03/11 đến 09/11/2012 vẫn được dùng để fit.
 - **Scale `y` (đã chốt):** `y` dùng cùng scaler với cột tải trong `X_seq`. Dự báo phải được inverse-transform về MW **trước khi tạo file dự báo và tính metric**.
 - **Cột lịch:** Bảo quyết định cách chia 8 cột của `cfg.LSTM_CAL_COLS` vào `X_seq` và `X_day`. **Chỉ được chọn cột, không được biến đổi.**
-- **6 cột ngày đặc biệt (sắp có, CHƯA CÀI ĐẶT):** hôm qua là lễ, sau Lễ Tạ ơn, 24/12, 26–31/12, lễ lớn (Năm mới, Tạ ơn, Giáng sinh), số ngày lễ trong D−1…D−7. Định nghĩa dự kiến ở KH 4.3.
+- **6 cột ngày đặc biệt (sắp có, CHƯA CÀI ĐẶT):** hôm qua là lễ, sau Lễ Tạ ơn, 24/12, 26–31/12, lễ lớn (Năm mới, Tạ ơn, Giáng sinh), số ngày lễ trong D−1…D−7. Định nghĩa ở KH 4.3. "Hôm qua là lễ" là `is_holiday` của D−1, bật bất kể D có là lễ hay không.
   - Thanh Tùng sẽ thêm các cột này vào `calendar_features` sau khi gộp nhánh `eda`, rồi báo Bảo. **Trước đó, không dùng và không tự tạo cột tương tự.**
   - Khi đã có, Bảo **được quyền** thêm các cột này vào `X_day`, không bắt buộc. Mỗi bộ cột khác nhau tính là một cấu hình. Không có cờ nào cần lịch của ngày D+1.
-  - Cột số ngày lễ không phải cờ 0/1 (giá trị 0–2 trong train và val). **Không tự scale cột này.** Cách dùng sẽ được thống nhất với Bảo trước khi viết code.
-- **B dùng cột lịch theo C:** model B (XGBoost-raw) dùng đúng các cột lịch của cấu hình LSTM cuối, ở dạng thô, và chỉ tune sau khi C đã chốt. Khi chốt, **gửi Thanh Tùng danh sách cột lịch đã dùng** trong `X_seq` và `X_day` (KH 5B).
+  - Cột số ngày lễ không phải cờ 0/1 (giá trị 0–2 trong train và val). Đã chốt: **giữ số nguyên, không scale**.
+- **Nhóm metric mới (sắp có, CHƯA CÀI ĐẶT):** `evaluate` sẽ có thêm nhóm ngày đặc biệt, gồm các ngày là lễ hoặc có ít nhất 1 trong 5 cờ bật (không tính cột số ngày lễ). A dùng nhóm này trong luật giữ nhóm cờ. C vẫn chọn cấu hình theo `overall` MAPE (KH 4.4, 4.5).
+- **B dùng cột lịch theo C:** model B (XGBoost-raw) dùng các cột dạng thô tương ứng với cột lịch của cấu hình LSTM cuối (ví dụ `doy_sin/cos` → `dayofyear`), kể cả các cột ngày đặc biệt nếu C dùng. B chỉ tune sau khi C đã chốt. Khi chốt, **gửi Thanh Tùng danh sách cột lịch đã dùng** trong `X_seq` và `X_day` (KH 5B).
 - **Loss:** chọn MSE hoặc MAE khi tune trên val, và ghi rõ lựa chọn cuối.
 - **Chọn cấu hình:** theo `overall` MAPE trên val. **Early stopping** dùng loss của model trên val. **Không retrain** trên train+val.
 - **Seed:** khi tune dùng seed 42.
@@ -258,5 +259,5 @@ save_predictions(pred, "lstm", "val", clean, seed=cfg.SEED)  # predictions/lstm_
 ## 8. Việc đang chờ Bảo
 
 - [ ] Chạy các lệnh kiểm tra môi trường Kaggle ở mục 2 và gửi kết quả (KH 9).
-- [ ] Xem định nghĩa dự kiến của 6 cột ngày đặc biệt (KH 4.3), rồi góp ý cho Thanh Tùng trước khi cài đặt, nhất là cách C dùng cột số ngày lễ.
+- [ ] Xem định nghĩa 6 cột ngày đặc biệt (KH 4.3). Nếu thấy chỗ nào không phù hợp với LSTM thì báo Thanh Tùng trước khi cài đặt.
 - [ ] Sửa notebook LSTM cũ (`LSTM_PJME_dayahead.ipynb`) theo code chung, rồi lưu thành `notebooks/lstm_*.ipynb`. Những chỗ chưa khớp được liệt kê ở KH 10. **Không** dùng MAPE 4,97% cũ để so sánh.
