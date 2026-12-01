@@ -51,7 +51,8 @@ PJME/
 ├── entrypoint/              # Script chạy từ dòng lệnh
 ├── notebooks/
 │   ├── 00_data_audit.ipynb  # Kiểm tra dữ liệu gốc → bằng chứng cho tiền xử lý
-│   └── 01_eda.ipynb         # Khám phá chuỗi sạch → feature ứng viên, hình cho báo cáo
+│   ├── 01_eda.ipynb         # Khám phá chuỗi sạch → feature ứng viên, hình cho báo cáo
+│   └── xgboost_results.ipynb   # Kết quả của A trên val: chỉ đọc file và vẽ hình
 ├── src/                     # Code chung: preprocess, calendar_features, make_samples, evaluate
 │   └── pipelines/           # Pipeline train/predict của từng model
 ├── tests/
@@ -105,5 +106,5 @@ PJME/
 - Đã xong bước 4: `notebooks/01_eda.ipynb` và 13 hình `results/figures/01_*.png`, trong đó 6 hình được chọn cho phần Dataset của báo cáo.
 - Đã xong code bước 5: 6 cột ngày đặc biệt trong `calendar_features`, nhóm metric `special_days` trong `evaluate` và test.
 - Code của bước 1–5 đã có trên `main`. Đã bàn giao cho Hồng Bảo (01/12/2026).
-- Đang làm model A trên nhánh `xgboost` (đặc tả ở mục 5A của docs). Đã chạy #1–20 và đã chốt model A (cấu hình #19). Test vẫn bị chặn vì chưa chốt B và C.
+- Đang làm model A trên nhánh `xgboost` (đặc tả ở mục 5A của docs). Đã chạy #1–20 và đã chốt model A (cấu hình #19). Đã chạy `curve`, notebook kết quả A đã xong (`notebooks/xgboost_results.ipynb`, chỉ dùng val). Test vẫn bị chặn vì chưa chốt B và C.
 - Chi tiết xem mục 9 và 10 của `docs/ke-hoach-thuc-nghiem.md`.
