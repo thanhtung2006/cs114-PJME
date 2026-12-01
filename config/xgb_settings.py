@@ -91,7 +91,19 @@ ABLATION_STEPS = (
 # khi chạy và không đổi sau khi đã ghi vào xgb_runs.csv. Mỗi thay đổi có dạng:
 #   {"add": ["range_d1"], "reason": "..."}
 MAX_OBSERVED_CHANGES = 2
-OBSERVED_CHANGES = None
+OBSERVED_CHANGES = (
+    {
+        "add": list(OBSERVED_CANDIDATES[0]),
+        "reason": (
+            "Sai số của #3 tăng theo khoảng cách tới thời điểm dự báo "
+            "(0 giờ 1,4% → 16 giờ 5,0%) và cao nhất ở các giờ chiều–tối, mùa hè (JJA 4,30%) và ngày "
+            "cao điểm (4,81%). Thêm tải giờ h−1 và h+1 của ngày D−1 để model thấy hình dạng tải quanh "
+            "giờ đích của hôm qua, thay vì chỉ một điểm lag_24. Không chọn range_d1 vì là hiệu của "
+            "max_d1 và min_d1 đã có. Không chọn peak_hour_d1 vì bảng sai số không cho thấy vấn đề về "
+            "thời điểm đỉnh, và giờ đỉnh phần lớn suy ra được từ mùa."
+        ),
+    },
+)
 
 # -------------------------------------------------------------------- Tune
 TUNE_SPACE = {
