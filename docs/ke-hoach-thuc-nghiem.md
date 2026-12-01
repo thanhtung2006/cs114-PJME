@@ -689,7 +689,7 @@ PJME/
   - [x] **Đã chốt model A:** ghi #19 vào `FINAL_MODELS["xgb"]` (01/12/2026, commit riêng). Test vẫn bị chặn vì chưa chốt `xgb-raw` và `lstm`.
   - [x] Chạy lệnh `curve` ngày 01/12/2026 (commit `899b3e3`): `best_iteration` và `overall` MAPE của cả 3 seed khớp số đã ghi. Kết quả đã được duyệt.
   - [x] Làm `notebooks/xgboost_results.ipynb` với đủ 10 hình (quy tắc ở mục 5A). Notebook đã được duyệt ngày 01/12/2026.
-  - [ ] Báo Hồng Bảo: chỉ Thanh Tùng sửa `FINAL_MODELS` (mục 4.5).
+  - [x] Báo Hồng Bảo: chỉ Thanh Tùng sửa `FINAL_MODELS` (mục 4.5; đã báo ngày 01/12/2026).
 - [x] Chốt ngày 01/12/2026, trước khi chạy #1: #6–7 chỉ được chọn trong danh sách cố định gồm 3 ứng viên (mục 4.5).
 - [x] Báo Hồng Bảo: ngưỡng "sát nhau" áp dụng cho cả C (mục 4.5), và làm C thì không cần `requirements-xgb.txt` (01/12/2026).
 - [ ] Mở rộng nếu còn thời gian:
