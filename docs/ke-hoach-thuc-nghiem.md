@@ -1,6 +1,6 @@
 # Kế hoạch thực nghiệm và các thống nhất — Đồ án CS114: Dự báo phụ tải điện PJME
 
-> Cập nhật: 30/11/2026 (bản 13 — đã cài đặt 6 cột ngày đặc biệt (`CAL_FLAG_COLS`, kèm lý do của `is_major_holiday`) và nhóm metric `special_days`, ngưỡng 0,05 điểm phần trăm cho các bước ablation không phải nhóm cờ; bản 12 — đổi điều kiện 2 của luật giữ nhóm cờ và thêm kế hoạch cho nhóm metric ngày đặc biệt (chưa cài đặt), ablation của A làm cộng dồn, chốt cách tính cột "hôm qua là lễ" và cột số ngày lễ, ghi rõ cột lịch của B (có `dayofyear`); bản 11 — mô tả lại notebook 01 theo hướng khám phá và thêm kết quả chính, feature của A chốt bằng ablation trên val, kế hoạch thêm 6 cột ngày đặc biệt (chưa cài đặt), ngân sách 20 cấu hình, thứ tự ablation của A và luật giữ nhóm cờ, 5A là bộ feature khởi điểm, B dùng cột lịch theo C, nhánh theo chủ đề; bản 10 — đổi thứ tự bước 3 và 4, quy tắc loại ngày tổng quát và số ngày từng tập, tên file dự báo, quy tắc ngày cao điểm, cơ chế chặn test, mỗi model một file kết quả, quy ước git; chốt quy tắc scale `y`, giờ imputed khi train, cách chọn cấu hình và 7 cờ ngày lễ của B; bản 9 — đổi quy tắc `is_holiday`, thêm cột `imputed` và định dạng file sạch, loại mẫu D = 10/12/2010, metric bỏ các giờ có `imputed` khác 0, model B dùng lịch dạng thô; bản 8 — làm rõ cách fit scaler của LSTM, sửa lý do không dùng MinMaxScaler, thêm quy tắc scale `y`; bản 7 — chốt mốc Sandy, thêm kết quả notebook 00; bản 6 — thêm phân công). Đây là **nguồn sự thật** cho mọi quyết định của nhóm. Các mục ghi **[ĐÃ CHỐT]** không được tự ý thay đổi. Muốn đổi thì nhóm thống nhất trước, cập nhật file này, rồi mới sửa code.
+> Cập nhật: 01/12/2026 (bản 14 — cập nhật trạng thái ở mục 9 và 10: đã gộp `calendar-flags` vào `main`, đã bàn giao cho Hồng Bảo, đang làm model A; bản 13 — đã cài đặt 6 cột ngày đặc biệt (`CAL_FLAG_COLS`, kèm lý do của `is_major_holiday`) và nhóm metric `special_days`, ngưỡng 0,05 điểm phần trăm cho các bước ablation không phải nhóm cờ; bản 12 — đổi điều kiện 2 của luật giữ nhóm cờ và thêm kế hoạch cho nhóm metric ngày đặc biệt (chưa cài đặt), ablation của A làm cộng dồn, chốt cách tính cột "hôm qua là lễ" và cột số ngày lễ, ghi rõ cột lịch của B (có `dayofyear`); bản 11 — mô tả lại notebook 01 theo hướng khám phá và thêm kết quả chính, feature của A chốt bằng ablation trên val, kế hoạch thêm 6 cột ngày đặc biệt (chưa cài đặt), ngân sách 20 cấu hình, thứ tự ablation của A và luật giữ nhóm cờ, 5A là bộ feature khởi điểm, B dùng cột lịch theo C, nhánh theo chủ đề; bản 10 — đổi thứ tự bước 3 và 4, quy tắc loại ngày tổng quát và số ngày từng tập, tên file dự báo, quy tắc ngày cao điểm, cơ chế chặn test, mỗi model một file kết quả, quy ước git; chốt quy tắc scale `y`, giờ imputed khi train, cách chọn cấu hình và 7 cờ ngày lễ của B; bản 9 — đổi quy tắc `is_holiday`, thêm cột `imputed` và định dạng file sạch, loại mẫu D = 10/12/2010, metric bỏ các giờ có `imputed` khác 0, model B dùng lịch dạng thô; bản 8 — làm rõ cách fit scaler của LSTM, sửa lý do không dùng MinMaxScaler, thêm quy tắc scale `y`; bản 7 — chốt mốc Sandy, thêm kết quả notebook 00; bản 6 — thêm phân công). Đây là **nguồn sự thật** cho mọi quyết định của nhóm. Các mục ghi **[ĐÃ CHỐT]** không được tự ý thay đổi. Muốn đổi thì nhóm thống nhất trước, cập nhật file này, rồi mới sửa code.
 
 ## 1. Bối cảnh
 
@@ -474,7 +474,7 @@ PJME/
   - [x] `make_samples` tự phát hiện và loại mẫu D = 10/12/2010 dựa vào cột `imputed` (mục 4.2).
   - [x] `evaluate` không tính các giờ có `imputed` khác 0 (mục 4.4).
 - [x] Push code bước 1–3 lên `main` (30/11/2026).
-- [ ] Bàn giao cho Hồng Bảo (xem `docs/huong-dan-lam-viec.md`). Đánh dấu xong khi Bảo xác nhận đã nhận.
+- [x] Bàn giao cho Hồng Bảo: đã gửi hướng dẫn (`docs/huong-dan-lam-viec.md`) và báo các thay đổi của bản 13 (01/12/2026).
 - [x] **Bước 4:** `notebooks/01_eda.ipynb` (xong ngày 30/11/2026). Kết quả, danh sách ứng viên và 6 hình cho báo cáo đã được duyệt (mục 6).
 - [x] Gộp nhánh `eda` vào `main` qua pull request (30/11/2026).
 - [x] Kiểm tra quy tắc `is_holiday` và 7 cờ của B trên train: phù hợp, giữ nguyên cả hai (mục 4.3 và 5; chốt ngày 30/11/2026).
@@ -482,7 +482,8 @@ PJME/
 - [x] Chốt ngày 30/11/2026 (bản 12): điều kiện 2 của luật giữ nhóm cờ dùng nhóm ngày đặc biệt, ablation của A làm cộng dồn (mục 4.5); "hôm qua là lễ" bật bất kể D có là lễ hay không, cột số ngày lễ giữ số nguyên và không scale (mục 4.3); cột lịch của B theo bảng ở mục 5, có `dayofyear`.
 - [x] Chốt ngày 30/11/2026 (bản 13): tên 6 cột, `is_major_holiday` chỉ tính ngày lễ thật (mục 4.3); tên nhóm metric `special_days` / `holiday_or_flag` (mục 4.4); ngưỡng 0,05 điểm phần trăm cho các bước ablation không phải nhóm cờ (mục 4.5).
 - [x] **Bước 5:** 6 cột ngày đặc biệt trong `calendar_features`, nhóm metric `special_days` trong `evaluate`, config và test (code xong ngày 30/11/2026, trên nhánh `calendar-flags`).
-- [ ] Gộp nhánh `calendar-flags` vào `main` qua pull request, rồi báo Hồng Bảo. **Phải xong trước bước 2 của ablation của A.**
+- [x] Gộp nhánh `calendar-flags` vào `main` (pull request #2, 30/11/2026). Đã báo Hồng Bảo (01/12/2026).
+- [ ] Chốt cấu hình cuối của C, rồi gửi cấu hình và danh sách cột lịch cho Thanh Tùng (Hồng Bảo, xem mục 5, phần C).
 - [ ] **Khi làm B** (sau khi chốt cấu hình cuối của C): tách danh sách cột lịch của B khỏi `XGB_CAL_COLS`, và thêm 7 cờ vào config và pipeline.
 - [x] Chốt quy tắc giờ có `imputed` khác 0: dùng đầy đủ khi train và early stopping, chỉ loại khi báo cáo metric, áp dụng cho cả hai model (mục 4.5; chốt ngày 30/11/2026).
 - [x] Chốt cách chọn cấu hình: theo `overall` MAPE trên val. Early stopping dùng loss của model trên val (mục 4.5; chốt ngày 30/11/2026).
@@ -496,7 +497,7 @@ PJME/
 
 ## 10. Trạng thái hiện tại
 
-- Đã có dữ liệu gốc `data/01-raw/PJME_hourly.csv` (từ 30/11/2026). Đã xong bước 1 (`notebooks/00_data_audit.ipynb`), bước 2, code của bước 3 (đã push lên `main`) và bước 4 (`notebooks/01_eda.ipynb`, đã gộp vào `main`). Đã xong code bước 5 trên nhánh `calendar-flags`. Việc tiếp theo: gộp nhánh này vào `main`, báo Hồng Bảo, rồi làm model A và C. Các việc còn lại, gồm bàn giao cho Hồng Bảo, xem mục 9.
+- Đã có dữ liệu gốc `data/01-raw/PJME_hourly.csv` (từ 30/11/2026). Đã xong bước 1 (`notebooks/00_data_audit.ipynb`), bước 2, code của bước 3, bước 4 (`notebooks/01_eda.ipynb`) và code của bước 5. Tất cả đã có trên `main`. Đã bàn giao cho Hồng Bảo (01/12/2026). **Đang làm model A trên nhánh `xgboost`.** Các việc còn lại, gồm các việc chờ Hồng Bảo, xem mục 9.
 - Code chung đã có: `config/settings.py`, `src/preprocess.py`, `src/calendar_features.py`, `src/make_samples.py`, `src/evaluate.py`, `entrypoint/run_preprocess.py`, `entrypoint/run_baseline.py` và test trong `tests/`. Chưa có code model.
 - Đã có dự báo naive cho val và test trong `predictions/`. Mới chỉ xem metric trên val, **chưa tính metric trên test**. `FINAL_MODELS` đang trống.
 - File sạch không nằm trong git. Sau khi clone, chạy `python entrypoint/run_preprocess.py` để tạo. Report in SHA-256 của file sạch để hai máy đối chiếu.

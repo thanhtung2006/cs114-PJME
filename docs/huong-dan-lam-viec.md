@@ -1,6 +1,6 @@
 # Hướng dẫn làm việc cho thành viên mới
 
-> Cập nhật: 30/11/2026, theo docs bản 13. Trước mắt dành cho **Hồng Bảo** (model C, LSTM).
+> Cập nhật: 01/12/2026, theo docs bản 14. Trước mắt dành cho **Hồng Bảo** (model C, LSTM).
 >
 > File này chỉ tóm tắt. **Nguồn sự thật là [ke-hoach-thuc-nghiem.md](ke-hoach-thuc-nghiem.md)**, trong file này gọi là **KH** (ví dụ "KH 4.2" là mục 4.2). Nếu hai file khác nhau thì làm theo KH và báo lại.
 
@@ -218,7 +218,7 @@ save_predictions(pred, "lstm", "val", clean, seed=cfg.SEED)  # predictions/lstm_
   - **Chỉ thêm vào `X_day`, không thêm vào `X_seq`.** Chọn cột theo tên, không tự tạo cột tương tự. Mỗi bộ cột khác nhau tính là một cấu hình.
   - Các cột chỉ cần lịch của ngày D và các ngày trước đó. `is_prev_holiday` là `is_holiday` của D−1, bật bất kể D có là lễ hay không. `is_major_holiday` chỉ tính ngày lễ thật của Năm mới, Tạ ơn và Giáng sinh, không tính nghỉ bù.
   - `n_holidays_prev7` không phải cờ 0/1 (giá trị 0–2 trong train và val). **Giữ số nguyên, không scale.**
-  - **Để có các cột này:** sau khi nhánh `calendar-flags` được gộp, gộp `main` mới nhất vào nhánh `lstm`. Nếu dùng cách A trên Kaggle thì upload phiên bản mới và cập nhật `PJME_GIT_COMMIT`.
+  - **Để có các cột này:** nhánh `calendar-flags` đã được gộp vào `main` (pull request #2). Hãy gộp `main` mới nhất vào nhánh `lstm`. Nếu dùng cách A trên Kaggle thì upload phiên bản mới và cập nhật `PJME_GIT_COMMIT`.
 - **Nhóm metric ngày đặc biệt:** `evaluate` trả về thêm dòng `special_days` / `holiday_or_flag`, gồm các ngày là lễ hoặc có ít nhất 1 trong 5 cờ bật (không tính `n_holidays_prev7`). Val có 26 ngày. A dùng nhóm này trong luật giữ nhóm cờ. C vẫn chọn cấu hình theo `overall` MAPE (KH 4.4, 4.5).
 - **B dùng cột lịch theo C:** model B (XGBoost-raw) dùng các cột dạng thô tương ứng với cột lịch của cấu hình LSTM cuối (ví dụ `doy_sin/cos` → `dayofyear`), kể cả các cột ngày đặc biệt nếu C dùng. B chỉ tune sau khi C đã chốt. Khi chốt, **gửi Thanh Tùng danh sách cột lịch đã dùng** trong `X_seq` và `X_day` (KH 5B).
 - **Loss:** chọn MSE hoặc MAE khi tune trên val, và ghi rõ lựa chọn cuối.

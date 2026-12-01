@@ -99,8 +99,7 @@ results/figures/        # Biểu đồ cho báo cáo
   - Tạo file sạch: `python entrypoint/run_preprocess.py` (file này không nằm trong git). Chạy test: `python -m pytest`.
   - Report của `preprocess` khớp với notebook 00. Notebook 00 đã chạy lại bằng code chung và ra cùng mốc Sandy. Đoạn xử lý tạm cũ chỉ còn trong một ô đối chiếu, **không dùng lại ở nơi khác**.
 - **Đã xong code bước 3** (30/11/2026): `src/make_samples.py`, `src/evaluate.py`, `entrypoint/run_baseline.py` và test. Tạo lại dự báo naive: `python entrypoint/run_baseline.py` (chỉ in metric trên val). **Chưa tính metric trên test**, `FINAL_MODELS` đang trống.
-  - Code bước 1–3 đã push lên `main`. Việc bàn giao cho Hồng Bảo đang chờ Bảo xác nhận.
+  - Code bước 1–3 đã push lên `main`. Đã bàn giao cho Hồng Bảo: đã gửi hướng dẫn và báo các thay đổi của bản 13 (01/12/2026).
 - **Đã xong bước 4** (30/11/2026): `notebooks/01_eda.ipynb` (đã gộp vào `main`) và 13 hình `results/figures/01_*.png`. Kết quả, danh sách ứng viên và 6 hình cho báo cáo đã được duyệt. Mục 5.2 của notebook là đề xuất trước khi chốt; kế hoạch ablation chính thức ở mục 4.5 của docs.
-- **Đã xong code bước 5** (30/11/2026, nhánh `calendar-flags`): 6 cột `CAL_FLAG_COLS` trong `src/calendar_features.py`, nhóm metric `special_days` trong `src/evaluate.py`, config và test.
-- Chưa có code model.
-- Việc tiếp theo: **gộp nhánh `calendar-flags` vào `main` qua pull request, báo Hồng Bảo, rồi làm model A và C** (xem mục 4.5, 5 và 9 trong `docs/ke-hoach-thuc-nghiem.md`).
+- **Đã xong code bước 5** (30/11/2026, đã gộp vào `main` qua pull request #2): 6 cột `CAL_FLAG_COLS` trong `src/calendar_features.py`, nhóm metric `special_days` trong `src/evaluate.py`, config và test.
+- **Đang làm model A trên nhánh `xgboost`** (từ 01/12/2026, xem mục 4.5, 5 và 9 trong `docs/ke-hoach-thuc-nghiem.md`). Chưa có code model.
