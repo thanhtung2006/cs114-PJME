@@ -1,0 +1,5 @@
+# -*- coding: utf-8 -*-
+# Thêm xgboost. CHỈ cần cài khi làm model A hoặc B; model C không cần.
+# PHIÊN BẢN TẠM THỜI, theo máy local (Python 3.13), chưa kiểm tra trên Kaggle.
+-r requirements.txt
+xgboost==3.2.0

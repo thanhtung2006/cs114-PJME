@@ -39,8 +39,9 @@ PJME/
 ├── README.md
 ├── requirements.txt         # Code chung, biểu đồ, test (phiên bản tạm thời)
 ├── requirements-dev.txt     # Thêm thư viện chạy notebook trên máy local
+├── requirements-xgb.txt     # Thêm xgboost, chỉ cần khi làm A hoặc B
 ├── pytest.ini
-├── config/                  # Mốc split, mốc Sandy, đường dẫn, seed, cột feature
+├── config/                  # settings.py: cấu hình chung · xgb_settings.py: cấu hình của model A
 ├── data/
 │   ├── 01-raw/              # PJME_hourly.csv gốc (không sửa)
 │   └── 02-preprocessed/     # Chuỗi sạch do preprocess tạo
@@ -57,6 +58,7 @@ PJME/
 ├── predictions/             # <model>_<split>[_seed<k>].csv
 └── results/
     ├── <model>.csv          # Kết quả của từng model (cùng bộ cột)
+    ├── xgb_*.csv            # File phụ của A (mục 5A của docs)
     └── figures/             # Biểu đồ cho báo cáo
 ```
 
@@ -65,6 +67,7 @@ PJME/
 1. Dữ liệu gốc `PJME_hourly.csv` đã có trong `data/01-raw/`. Nếu máy bạn thiếu file này, tải từ Kaggle dataset `robikscube/hourly-energy-consumption` rồi đặt vào đúng thư mục đó. Khi chạy trên Kaggle thì không cần tải: nếu repo không có sẵn file này, `config/` sẽ tự tìm trong `/kaggle/input`.
 2. Cài thư viện (phiên bản hiện tại là tạm thời, sẽ chốt theo Kaggle):
    - Máy local: `pip install -r requirements-dev.txt`.
+   - **Chỉ ai làm A hoặc B** mới cần cài thêm: `pip install -r requirements-xgb.txt`.
    - Kaggle: chỉ dùng `requirements.txt`. Phiên bản chưa được kiểm tra trên Kaggle, nên chạy `pip install --dry-run -r requirements.txt` trước.
 3. Tạo file sạch: `python entrypoint/run_preprocess.py`. Chạy test: `python -m pytest`.
    - Tạo lại dự báo naive cho val và test: `python entrypoint/run_baseline.py` (chỉ in metric trên val).
@@ -78,7 +81,7 @@ PJME/
 4. `notebooks/01_eda.ipynb`: khám phá dữ liệu train để tìm **feature ứng viên** kèm bằng chứng, và chuẩn bị hình cho báo cáo. Notebook không chốt feature; val chỉ dùng để kiểm tra ngoại suy; không dùng test. Bước này có thể làm song song với model.
 5. Code chung đợt 3: thêm 6 cột ngày đặc biệt vào `calendar_features` và nhóm metric ngày đặc biệt vào `evaluate`.
 6. Làm model, A và C có thể làm song song, mỗi model có ngân sách 20 cấu hình:
-   - **A (XGBoost, Thanh Tùng):** chốt feature bằng ablation cộng dồn trên val, theo thứ tự và luật ở mục 4.5 của docs.
+   - **A (XGBoost, Thanh Tùng):** chốt feature bằng ablation cộng dồn và tối đa 2 thay đổi do quan sát trên val, rồi tune theo danh sách đã khai báo (mục 4.5 và 5A của docs). Chạy bằng `python entrypoint/run_xgboost.py <lệnh>`, lần lượt với các lệnh `baseline`, `ablation`, `report`, `observe`, `tune`, `final`.
    - **C (LSTM, Hồng Bảo):** được quyền dùng thêm 6 cột ngày đặc biệt.
    - **B (XGBoost-raw, Thanh Tùng):** chỉ tune sau khi chốt C, vì B dùng các cột lịch theo C.
 7. Chốt cả A, B, C, rồi mới đánh giá trên test (mục 4.5 của docs).
@@ -102,5 +105,5 @@ PJME/
 - Đã xong bước 4: `notebooks/01_eda.ipynb` và 13 hình `results/figures/01_*.png`, trong đó 6 hình được chọn cho phần Dataset của báo cáo.
 - Đã xong code bước 5: 6 cột ngày đặc biệt trong `calendar_features`, nhóm metric `special_days` trong `evaluate` và test.
 - Code của bước 1–5 đã có trên `main`. Đã bàn giao cho Hồng Bảo (01/12/2026).
-- Đang làm model A trên nhánh `xgboost`. Chưa có code model.
+- Đang làm model A trên nhánh `xgboost` (đặc tả ở mục 5A của docs). Chưa chạy cấu hình nào.
 - Chi tiết xem mục 9 và 10 của `docs/ke-hoach-thuc-nghiem.md`.

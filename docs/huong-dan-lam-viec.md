@@ -1,6 +1,6 @@
 # Hướng dẫn làm việc cho thành viên mới
 
-> Cập nhật: 01/12/2026, theo docs bản 14. Trước mắt dành cho **Hồng Bảo** (model C, LSTM).
+> Cập nhật: 01/12/2026, theo docs bản 15. Trước mắt dành cho **Hồng Bảo** (model C, LSTM).
 >
 > File này chỉ tóm tắt. **Nguồn sự thật là [ke-hoach-thuc-nghiem.md](ke-hoach-thuc-nghiem.md)**, trong file này gọi là **KH** (ví dụ "KH 4.2" là mục 4.2). Nếu hai file khác nhau thì làm theo KH và báo lại.
 
@@ -25,6 +25,8 @@ Các lệnh dưới đây chạy trong PowerShell. Từ bước 2, chạy tại 
   pip install -r requirements-dev.txt
   ```
   Nếu Python khác 3.13 và `pip install` báo lỗi thì báo Thanh Tùng, **không tự sửa requirements**.
+
+  `requirements-xgb.txt` (thêm xgboost) **chỉ cần khi làm A hoặc B**. Làm C thì không cần cài; các test cần xgboost sẽ tự được bỏ qua.
 - [ ] **Tạo file sạch** (file này không có trong git):
   ```powershell
   python entrypoint/run_preprocess.py
@@ -95,7 +97,7 @@ File sạch, `predictions/` và `results/` đều nằm trong `cfg.OUTPUT_ROOT`,
 ```
 - **KHÔNG cài đè thư viện nếu có nguy cơ làm hỏng TensorFlow.** Nếu dòng `Would install` có `numpy`, `pandas` hay gói nào TensorFlow đang dùng thì **không cài**, hãy báo Thanh Tùng.
 - **Thử với thư viện có sẵn trước.** Nếu preprocess và pytest đều đạt thì không cần cài thêm gì.
-- Không cài `requirements-dev.txt` trên Kaggle, vì có thể làm hỏng kernel.
+- Không cài `requirements-dev.txt` trên Kaggle, vì có thể làm hỏng kernel. `requirements-xgb.txt` cũng không cần khi làm C.
 
 ```python
 !python "{REPO}/entrypoint/run_preprocess.py"
@@ -225,6 +227,7 @@ save_predictions(pred, "lstm", "val", clean, seed=cfg.SEED)  # predictions/lstm_
 - **Chọn cấu hình:** theo `overall` MAPE trên val. **Early stopping** dùng loss của model trên val. **Không retrain** trên train+val.
 - **Seed:** khi tune dùng seed 42.
   - Nếu 2–3 cấu hình tốt nhất có MAPE trên val sát nhau, chạy lại các cấu hình đó với seed 42, 43, 44, rồi chọn theo MAPE trung bình.
+  - **"Sát nhau"** (áp dụng cho A và C): `overall` MAPE trên val (seed 42) cách cấu hình tốt nhất **không quá 0,05 điểm phần trăm**. Trong code, so `MAPE − MAPE_tốt_nhất ≤ 0,05 + 1e-9`. Lấy tối đa 3 cấu hình, tính cả cấu hình tốt nhất. Nếu chỉ có cấu hình tốt nhất thì chọn luôn cấu hình đó, không cần chạy thêm seed để chọn (KH 4.5).
   - Cấu hình cuối chạy đủ seed 42, 43, 44, báo cáo mean ± std.
 - **Ngân sách: 20 cấu hình** (A, B và C mỗi model 20), tính cả việc thử các bộ cột lịch, tune tham số và loss.
   - Đếm theo cấu hình, không đếm theo số lần train. Chạy lại cùng cấu hình với seed khác thì không tính thêm.

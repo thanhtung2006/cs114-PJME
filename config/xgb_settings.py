@@ -1,0 +1,134 @@
+"""Cấu hình riêng của model A (XGBoost), chốt trước khi chạy cấu hình đầu tiên.
+
+Đặc tả và lý do: mục 4.5 và 5A của docs/ke-hoach-thuc-nghiem.md.
+Cấu hình chung (mốc ngày, seed, cột lịch...) vẫn lấy từ config/settings.py.
+"""
+
+from config import settings
+
+MODEL = "xgb"
+MAX_CONFIGS = 20                           # ngân sách, tính cả cấu hình mốc
+
+# Nếu phải chạy lại do lỗi code: tăng RUN_VERSION và ghi lý do, ví dụ {2: "..."}, rồi commit.
+# Chỉ kết quả của phiên bản hiện tại được dùng, các dòng cũ vẫn được giữ.
+RUN_VERSION = 1
+RERUN_REASONS = {}
+
+# ----------------------------------------------------------------- Feature
+# Đúng 3 ứng viên cho #6–7, chốt trước khi chạy #1. Mỗi dòng là một thay đổi, không tách,
+# không gộp và không thêm ứng viên khác.
+OBSERVED_CANDIDATES = (
+    ("load_d1_h_minus1", "load_d1_h_plus1"),
+    ("peak_hour_d1",),
+    ("range_d1",),
+)
+
+# Thứ tự ở đây cũng là thứ tự cột của model. Tên nhóm dùng cho permutation importance.
+FEATURE_GROUPS = {
+    "lag": ["lag_24", "lag_48", "lag_168", "same_hour_mean_7d", *OBSERVED_CANDIDATES[0]],
+    "d1_stats": [
+        "mean_d1", "max_d1", "min_d1", "last_23h",
+        *OBSERVED_CANDIDATES[1], *OBSERVED_CANDIDATES[2],
+    ],
+    "calendar": list(settings.XGB_CAL_COLS),
+    "flags": list(settings.CAL_FLAG_COLS),
+    "trend": ["trend_d1_vs_prev6", "diff_24_168"],
+}
+# Bộ 5A (14 cột) không gồm các feature ứng viên
+BASE_FEATURES = [
+    name
+    for group in ("lag", "d1_stats", "calendar")
+    for name in FEATURE_GROUPS[group]
+    if not any(name in candidate for candidate in OBSERVED_CANDIDATES)
+]
+
+# ------------------------------------------------------------ Target, loss
+TARGET_Y = "y"
+TARGET_RATIO = "y_over_m1"                 # y / M(1), M(1) là mean của ngày D−1
+TARGETS = (TARGET_Y, TARGET_RATIO)
+
+LOSS_SQUARED = "reg:squarederror"
+LOSS_ABSOLUTE = "reg:absoluteerror"
+EVAL_METRICS = {LOSS_SQUARED: "rmse", LOSS_ABSOLUTE: "mae"}   # dùng cho early stopping
+LOSSES = tuple(EVAL_METRICS)               # thứ tự chạy khi tune
+
+# ------------------------------------------------------- Tham số cố định
+BASE_PARAMS = {
+    "loss": LOSS_SQUARED,
+    "learning_rate": 0.05,
+    "max_depth": 6,
+    "min_child_weight": 1,
+    "subsample": 1.0,
+    "colsample_bytree": 1.0,
+    "reg_lambda": 1.0,
+    "gamma": 0.0,
+    "reg_alpha": 0.0,
+    "tree_method": "hist",
+    "max_bin": 256,
+    "device": "cpu",
+    "nthread": 8,
+    "max_trees": 10_000,                   # trần an toàn, không tăng khi chạm trần
+    "early_stopping_rounds": 200,
+}
+
+# ------------------------------------------------- Luật và các bước ablation
+MAPE_THRESHOLD = 0.05                      # điểm phần trăm
+MAPE_TOL = 1e-9                            # chỉ dùng khi so với MAPE_THRESHOLD
+
+RULE_IMPROVE = "improve"                   # giữ nếu MAPE giảm ít nhất ngưỡng
+RULE_NOT_WORSE = "not_worse"               # giữ nếu MAPE không tăng quá ngưỡng
+RULE_FLAGS = "flags"                       # luật riêng của nhóm cờ, không dùng ngưỡng
+
+ABLATION_STEPS = (
+    {"target": TARGET_RATIO, "rule": RULE_IMPROVE},
+    {"add": FEATURE_GROUPS["flags"], "rule": RULE_FLAGS},
+    {"add": FEATURE_GROUPS["trend"], "rule": RULE_IMPROVE},
+    {"remove": ["lag_168"], "rule": RULE_NOT_WORSE},
+)
+
+# Thay đổi feature do quan sát trên val sau ablation, do Thanh Tùng chọn tối đa 2 trong
+# OBSERVED_CANDIDATES. None = chưa quyết định, () = quyết định không dùng. Phải commit trước
+# khi chạy và không đổi sau khi đã ghi vào xgb_runs.csv. Mỗi thay đổi có dạng:
+#   {"add": ["range_d1"], "reason": "..."}
+MAX_OBSERVED_CHANGES = 2
+OBSERVED_CHANGES = None
+
+# -------------------------------------------------------------------- Tune
+TUNE_SPACE = {
+    "learning_rate": (0.02, 0.05),
+    "max_depth": (4, 6, 8, 10),
+    "min_child_weight": (1, 5, 20, 50),
+    "subsample": (0.7, 0.85, 1.0),
+    "colsample_bytree": (0.6, 0.8, 1.0),
+    "reg_lambda": (1.0, 5.0, 20.0),
+}
+# Chọn ngẫu nhiên với seed 42 (cách chọn ở mục 5A, có test). Giá trị theo thứ tự của TUNE_SPACE.
+TUNE_PARAM_SETS = (
+    (0.05, 6, 1, 1.0, 0.8, 5.0),
+    (0.05, 8, 1, 0.85, 1.0, 20.0),
+    (0.02, 10, 5, 1.0, 0.8, 5.0),
+    (0.05, 8, 50, 0.85, 0.8, 1.0),
+    (0.02, 10, 5, 1.0, 1.0, 20.0),
+    (0.02, 4, 20, 1.0, 0.8, 5.0),
+)
+TUNE_SPARE_SET = (0.05, 10, 50, 0.7, 1.0, 1.0)   # chỉ dùng khi OBSERVED_CHANGES còn dư
+MAX_CLOSE_CONFIGS = 3                      # số cấu hình "sát nhau" tối đa, kể cả cấu hình tốt nhất
+
+# -------------------------------------------------------------- File phụ
+RUNS_FILE = "xgb_runs.csv"
+VAL_ERRORS_FILE = "xgb_val_errors.csv"
+IMPORTANCE_FILE = "xgb_importance.csv"
+RUN_COLS = [
+    "run_time", "git_commit", "run_version", "kind", "config_no", "stage", "change",
+    "compared_with", "config", "seed", "val_mape", "val_special_mape",
+    "best_iteration", "hit_cap", "decision", "reason",
+]
+VAL_ERROR_GROUPS = ("overall", "hour", "season", "special_days", "peak_days")
+REFIT_MAPE_TOL = 1e-6                      # train lại phải khớp MAPE đã ghi (điểm phần trăm)
+
+# ------------------------------------------------------ Feature importance
+PERMUTATION_REPEATS = 5
+IMPORTANCE_COLS = [
+    "git_commit", "run_version", "config_no", "seed", "method", "unit",
+    "level", "level_value", "name", "repeat", "value",
+]
