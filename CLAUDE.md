@@ -36,26 +36,27 @@ Hướng dẫn cho coding agent khi làm việc trong repo này. Đọc file nà
 - **Tiền xử lý (mục 4.1):** sort → trừ 1 giờ cho index (dữ liệu gốc kiểu hour-ending) → gộp mốc trùng bằng trung bình → reindex và nội suy mốc thiếu. **Không sửa giá trị giai đoạn Sandy**, chỉ đánh dấu bằng hai mốc **đã chốt** (nhãn đã trừ 1 giờ), đặt trong `config/settings.py`: `SANDY_START = 2012-10-29 00:00`, `SANDY_END = 2012-11-02 23:00`. Hai gai đơn lẻ năm 2002 (mục 2) cũng giữ nguyên giá trị. File sạch là `PJME_clean.csv`, có cột `imputed` (0 = gốc, 1 = nội suy, 2 = gộp trung bình). Cột này **không dùng làm feature**.
 - **Split theo ngày D (mục 4.2):** Train đến 31/12/2015 · Val 2016 · Test 01/01/2017 → 02/08/2018. Loại các mẫu chạm giai đoạn Sandy khỏi tập train: 12 ngày D, từ 29/10 đến 09/11/2012. Loại thêm ngày D bị rò rỉ qua nội suy ở mọi tập, được phát hiện tự động từ cột `imputed`; trong dữ liệu chỉ có D = 10/12/2010. Số ngày còn lại: train 5.093, val 366, test 579. Lấy danh sách ngày từ `get_target_days`, không tự tính.
 - **Input chung (mục 4.3):** cửa sổ 168 giờ kết thúc lúc 23:00 ngày D−1, cộng feature lịch từ module `calendar_features`.
-- **XGBoost:** không dùng lag < 24 giờ, không dùng `lag_364`, rolling chỉ tính đến hết ngày D−1. Nếu biến đổi target thì phải đổi dự báo về MW trước khi tạo file dự báo và đánh giá.
+- **XGBoost:** mọi feature chỉ được dùng tải đến hết 23:00 ngày D−1 (thời điểm dự báo), không dùng `lag_364`, rolling chỉ tính đến hết ngày D−1. Nếu biến đổi target thì phải đổi dự báo về MW trước khi tạo file dự báo và đánh giá.
 - **Feature lịch:** chỉ chọn cột theo tên trong config, không tự biến đổi. `is_holiday = 1` nếu là ngày lễ thật **hoặc** ngày nghỉ bù, cả hai chỉ lấy từ các quy tắc của `USFederalHolidayCalendar`.
 - **6 cột ngày đặc biệt (mục 4.3, đã cài đặt ở bước 5).** Đó là `CAL_FLAG_COLS`: `is_prev_holiday`, `is_after_thanksgiving`, `is_dec24`, `is_dec26_31`, `is_major_holiday`, `n_holidays_prev7`. Các cột này không nằm trong `XGB_CAL_COLS` và `LSTM_CAL_COLS`; luôn chọn cột theo tên. Đây là cột chung: A thử trong ablation, C được quyền dùng qua `X_day` (không dùng trong `X_seq`), B theo C. `is_prev_holiday` là `is_holiday` của D−1, bật bất kể D có là lễ hay không. `is_major_holiday` chỉ tính ngày lễ thật của Năm mới, Tạ ơn và Giáng sinh. `n_holidays_prev7` giữ số nguyên, không scale. **Không model nào tự tạo cờ riêng, và không thêm cờ cần lịch D+1.**
 - **Thứ tự thực hiện (mục 6):** (1) 00_data_audit → (2) config/preprocess/calendar_features → (3) make_samples/evaluate/baseline, rồi bàn giao → (4) 01_eda, làm song song với model → (5) thêm 6 cột ngày đặc biệt vào `calendar_features` và nhóm metric ngày đặc biệt vào `evaluate`. Notebook 01 chỉ dùng train để tìm feature **ứng viên**, không chốt feature; kiểm tra ngoại suy bằng val. Phần có test chỉ làm sau khi mở test. Biểu đồ theo giờ, thứ hay ngày lễ chỉ được vẽ trên chuỗi sạch, không vẽ trên dữ liệu gốc.
 - **Đánh giá (mục 4.4):** metric tính trên MW (MAPE là chính, kèm MAE, RMSE), qua hàm `evaluate` chung. Không tính các giờ có `imputed` khác 0.
 - **Thực nghiệm (mục 4.5):**
   - Chỉ tune trên val. Không chạm vào test trước khi chốt model.
-  - **Chặn test:** chỉ tính metric trên test qua `evaluate`, không tự tính. Phải chốt cả `xgb`, `xgb-raw` và `lstm` trong `FINAL_MODELS` trước. Không tự thêm cấu hình vào `FINAL_MODELS` và không truyền `allow_test=True`, trừ khi người dùng yêu cầu rõ ràng.
+  - **Chặn test:** chỉ tính metric trên test qua `evaluate`, không tự tính. Phải chốt cả `xgb`, `xgb-raw` và `lstm` trong `FINAL_MODELS` trước. Chỉ Thanh Tùng sửa `FINAL_MODELS`; Hồng Bảo gửi cấu hình cuối của C cho Thanh Tùng. Agent không tự thêm cấu hình vào `FINAL_MODELS` và không truyền `allow_test=True`, trừ khi người dùng yêu cầu rõ ràng.
   - Chọn cấu hình theo `overall` MAPE trên val. Early stopping dùng loss của model trên val. Giờ có `imputed` khác 0 vẫn dùng khi train và early stopping.
   - Ghi kết quả bằng `log_result` vào `results/<model>.csv`, chỉ thêm dòng.
   - **Ngân sách: 20 cấu hình cho mỗi model (A, B, C)**, tính cả ablation feature (gồm cấu hình mốc), tune tham số và loss. Chạy lại cùng cấu hình với seed khác thì không tính thêm.
-  - **Ablation của A làm cộng dồn** (mỗi bước so với cấu hình đang giữ, đạt thì giữ rồi mới sang bước sau), theo thứ tự: target `y / M(1)` → nhóm 6 cột ngày đặc biệt → nhóm xu hướng → bỏ `lag_168`. Không thử nhóm EWMA. Ngưỡng theo `overall` MAPE trên val: khi thêm feature hoặc đổi target, giữ nếu MAPE giảm ít nhất 0,05 điểm phần trăm; khi bỏ feature, giữ việc bỏ nếu MAPE không tăng quá 0,05 điểm phần trăm. Khi so ngưỡng này trong code, dùng sai số 1e-9. Nhóm cờ có luật riêng. Ablation chạy với tham số mặc định, nên feature bị loại vẫn có thể có ích với bộ tham số khác.
+  - **Model A (đặc tả ở mục 5A, config ở `config/xgb_settings.py`):** #1 mốc → #2–5 ablation → #6–7 tối đa 2 thay đổi feature do quan sát → #8 đổi loss → #9–20 tune 6 bộ tham số × 2 loss đã khai báo. Với #6–7, **người dùng chọn** tối đa 2 trong đúng 3 ứng viên cố định, agent không tự chọn và không thêm ứng viên: (1) `load_d1_h_minus1` + `load_d1_h_plus1` (đi chung), (2) `peak_hour_d1`, (3) `range_d1`. `load_d1_h_plus1` **phải là NaN ở h = 23** để không lấy giờ của ngày D. Ứng viên không dùng chỉ được thử sau khi đã chốt A, ghi rõ là ngoài kế hoạch. Lý do chọn phải được khai báo và ghi vào `results/xgb_runs.csv` trước khi chạy. Nếu còn dư thì chuyển sang tune. Không đổi tham số cố định và danh sách tune. Chỉ chạy cấu hình bằng `entrypoint/run_xgboost.py`, sau khi code đã được duyệt và commit. Feature importance và learning curve chỉ dùng để giải thích, không dùng để sửa bộ feature hay cấu hình. Notebook kết quả theo các quy tắc vẽ ở mục 5A (hai tuần vẽ, phân phối sai số, sai số và mức thay đổi tải, danh sách 10 hình), không đổi sau khi xem hình.
+  - **Ablation của A làm cộng dồn** (mỗi bước so với cấu hình đang giữ, đạt thì giữ rồi mới sang bước sau), theo thứ tự: target `y / M(1)` → nhóm 6 cột ngày đặc biệt → nhóm xu hướng → bỏ `lag_168`. Không thử nhóm EWMA. Ngưỡng theo `overall` MAPE trên val: khi thêm feature hoặc đổi target, giữ nếu MAPE giảm ít nhất 0,05 điểm phần trăm; khi bỏ feature, giữ việc bỏ nếu MAPE không tăng quá 0,05 điểm phần trăm. Khi so ngưỡng này trong code, dùng sai số 1e-9. Nhóm cờ có luật riêng. Ablation chạy với bộ tham số cố định ở mục 5A, nên feature bị loại vẫn có thể có ích với bộ tham số khác.
   - **Luật giữ nhóm 6 cột của A** (đặt trước): thử cả nhóm cùng lúc. Chỉ giữ nếu trên val `overall` MAPE không tăng **và** MAPE nhóm **ngày đặc biệt** (`special_days`) giảm. Nhóm này gồm các ngày là lễ hoặc có ít nhất 1 trong 5 cờ bật (không tính `n_holidays_prev7`). Lấy từ `evaluate` (`group = special_days`, `value = holiday_or_flag`), không tự tính bằng cách khác.
   - Không retrain trên train+val. Early stopping trên val.
-  - Seed: khi tune chạy 1 seed (42). Cấu hình cuối của LSTM chạy 3 seed (42, 43, 44).
+  - Seed: khi tune chạy 1 seed (42). Cấu hình cuối của LSTM chạy 3 seed (42, 43, 44); XGBoost cũng vậy nếu có lấy mẫu. **"Sát nhau" (A và C):** cách cấu hình tốt nhất không quá 0,05 điểm phần trăm (sai số 1e-9), tối đa 3 cấu hình. Chạy lại các cấu hình này với 3 seed rồi chọn theo MAPE trung bình; với A, cấu hình không lấy mẫu dùng kết quả của seed 42.
 
 ## Quy ước repo
 
 ```
-config/                 # Mốc split, mốc Sandy, đường dẫn, seed, danh sách cột feature
+config/                 # settings.py: cấu hình chung · xgb_settings.py: cấu hình riêng của model A
 data/01-raw/            # PJME_hourly.csv gốc — không sửa
 data/02-preprocessed/   # Chuỗi sạch do preprocess tạo
 docs/                   # Tài liệu của nhóm (nguồn sự thật)
@@ -63,11 +64,13 @@ entrypoint/             # Script chạy từ dòng lệnh
 notebooks/              # Gọi lại code trong src/, không viết lại
   00_data_audit.ipynb   # Kiểm tra dữ liệu gốc → bằng chứng cho tiền xử lý
   01_eda.ipynb          # EDA trên chuỗi sạch → feature ứng viên kèm bằng chứng
+  xgboost_results.ipynb # Kết quả của A trên val: chỉ đọc file và vẽ hình
 src/                    # Code chung: preprocess, calendar_features, make_samples, evaluate
 src/pipelines/          # Pipeline train/predict của từng model
-tests/                  # Kiểm tra cho code chung
+tests/                  # Kiểm tra cho code chung và pipeline
 predictions/            # <model>_<split>[_seed<k>].csv, cột: datetime, y_true, y_pred
 results/<model>.csv     # Mỗi lần chạy thêm 1 dòng (các cột xem mục 4.5)
+results/xgb_*.csv       # File phụ của A: xgb_runs, xgb_val_errors, xgb_importance, xgb_learning_curve (mục 5A)
 results/figures/        # Biểu đồ cho báo cáo
 ```
 
@@ -80,7 +83,7 @@ results/figures/        # Biểu đồ cho báo cáo
 - Trả lời bằng tiếng Việt, ngắn gọn, có cấu trúc.
 - **Hỏi trước khi viết hoặc sửa code.** Khi được đưa notebook hoặc kết quả, nhận xét trước, chưa code.
 - Luôn kiểm tra rò rỉ dữ liệu:
-  - Lag < 24 giờ.
+  - Feature dùng tải sau 23:00 ngày D−1.
   - Rolling vượt quá ngày D−1.
   - Scaler hoặc bất kỳ bước fit nào dùng dữ liệu ngoài tập train.
   - Dùng test để tune.
@@ -95,12 +98,11 @@ results/figures/        # Biểu đồ cho báo cáo
 
 - Đã có dữ liệu gốc `data/01-raw/PJME_hourly.csv` (145.366 dòng). Các con số ở mục 2 của docs đã được xác nhận trong notebook 00. **Không sửa, không ghi đè file này.**
 - **Đã xong bước 1** (30/11/2026): `notebooks/00_data_audit.ipynb`, biểu đồ `results/figures/00_*.png`, mốc Sandy đã chốt.
-- **Đã xong bước 2** (30/11/2026): `config/settings.py`, `src/preprocess.py`, `src/calendar_features.py`, `entrypoint/run_preprocess.py`, test trong `tests/`, `requirements.txt` và `requirements-dev.txt` (phiên bản tạm thời, sẽ chốt theo Kaggle).
+- **Đã xong bước 2** (30/11/2026): `config/settings.py`, `src/preprocess.py`, `src/calendar_features.py`, `entrypoint/run_preprocess.py`, test trong `tests/`, `requirements.txt` và `requirements-dev.txt` (phiên bản tạm thời, sẽ chốt theo Kaggle). xgboost nằm riêng trong `requirements-xgb.txt`, chỉ cần khi làm A hoặc B.
   - Tạo file sạch: `python entrypoint/run_preprocess.py` (file này không nằm trong git). Chạy test: `python -m pytest`.
   - Report của `preprocess` khớp với notebook 00. Notebook 00 đã chạy lại bằng code chung và ra cùng mốc Sandy. Đoạn xử lý tạm cũ chỉ còn trong một ô đối chiếu, **không dùng lại ở nơi khác**.
-- **Đã xong code bước 3** (30/11/2026): `src/make_samples.py`, `src/evaluate.py`, `entrypoint/run_baseline.py` và test. Tạo lại dự báo naive: `python entrypoint/run_baseline.py` (chỉ in metric trên val). **Chưa tính metric trên test**, `FINAL_MODELS` đang trống.
-  - Code bước 1–3 đã push lên `main`. Việc bàn giao cho Hồng Bảo đang chờ Bảo xác nhận.
+- **Đã xong code bước 3** (30/11/2026): `src/make_samples.py`, `src/evaluate.py`, `entrypoint/run_baseline.py` và test. Tạo lại dự báo naive: `python entrypoint/run_baseline.py` (chỉ in metric trên val). **Chưa tính metric trên test**. `FINAL_MODELS` mới có `xgb`, còn thiếu `xgb-raw` và `lstm` nên test vẫn bị chặn.
+  - Code bước 1–3 đã push lên `main`. Đã bàn giao cho Hồng Bảo: đã gửi hướng dẫn và báo các thay đổi của bản 13 (01/12/2026).
 - **Đã xong bước 4** (30/11/2026): `notebooks/01_eda.ipynb` (đã gộp vào `main`) và 13 hình `results/figures/01_*.png`. Kết quả, danh sách ứng viên và 6 hình cho báo cáo đã được duyệt. Mục 5.2 của notebook là đề xuất trước khi chốt; kế hoạch ablation chính thức ở mục 4.5 của docs.
-- **Đã xong code bước 5** (30/11/2026, nhánh `calendar-flags`): 6 cột `CAL_FLAG_COLS` trong `src/calendar_features.py`, nhóm metric `special_days` trong `src/evaluate.py`, config và test.
-- Chưa có code model.
-- Việc tiếp theo: **gộp nhánh `calendar-flags` vào `main` qua pull request, báo Hồng Bảo, rồi làm model A và C** (xem mục 4.5, 5 và 9 trong `docs/ke-hoach-thuc-nghiem.md`).
+- **Đã xong code bước 5** (30/11/2026, đã gộp vào `main` qua pull request #2): 6 cột `CAL_FLAG_COLS` trong `src/calendar_features.py`, nhóm metric `special_days` trong `src/evaluate.py`, config và test.
+- **Đang làm model A trên nhánh `xgboost`** (từ 01/12/2026, xem mục 4.5, 5A và 9 trong `docs/ke-hoach-thuc-nghiem.md`). Docs, code và test đã được duyệt. **Đã chạy #1–20 và đã chốt model A: cấu hình #19 trong `FINAL_MODELS["xgb"]`, không đổi nữa** (01/12/2026, đã hết ngân sách; `overall` MAPE trên val 3,536 ± 0,007% qua 3 seed). Bộ feature và target đã chốt theo **#3** (5A + 6 cột ngày đặc biệt, target `y`, `overall` MAPE trên val 3,62%). Kết quả nằm trong `results/xgb.csv`, `results/xgb_runs.csv`, `results/xgb_val_errors.csv`, `results/xgb_importance.csv` và `results/xgb_learning_curve.csv`. **Đã chạy `curve`, và notebook kết quả A đã xong** (`notebooks/xgboost_results.ipynb`, 10 hình `results/figures/xgb_*.png`, chỉ dùng val). Dự báo val ở `predictions/xgb_val_seed{42,43,44}.csv`. Mỗi giai đoạn phải được duyệt trước khi commit kết quả.

@@ -1,6 +1,6 @@
 # Hướng dẫn làm việc cho thành viên mới
 
-> Cập nhật: 30/11/2026, theo docs bản 13. Trước mắt dành cho **Hồng Bảo** (model C, LSTM).
+> Cập nhật: 01/12/2026, theo docs bản 22. Trước mắt dành cho **Hồng Bảo** (model C, LSTM).
 >
 > File này chỉ tóm tắt. **Nguồn sự thật là [ke-hoach-thuc-nghiem.md](ke-hoach-thuc-nghiem.md)**, trong file này gọi là **KH** (ví dụ "KH 4.2" là mục 4.2). Nếu hai file khác nhau thì làm theo KH và báo lại.
 
@@ -25,6 +25,8 @@ Các lệnh dưới đây chạy trong PowerShell. Từ bước 2, chạy tại 
   pip install -r requirements-dev.txt
   ```
   Nếu Python khác 3.13 và `pip install` báo lỗi thì báo Thanh Tùng, **không tự sửa requirements**.
+
+  `requirements-xgb.txt` (thêm xgboost) **chỉ cần khi làm A hoặc B**. Làm C thì không cần cài; các test cần xgboost sẽ tự được bỏ qua.
 - [ ] **Tạo file sạch** (file này không có trong git):
   ```powershell
   python entrypoint/run_preprocess.py
@@ -95,7 +97,7 @@ File sạch, `predictions/` và `results/` đều nằm trong `cfg.OUTPUT_ROOT`,
 ```
 - **KHÔNG cài đè thư viện nếu có nguy cơ làm hỏng TensorFlow.** Nếu dòng `Would install` có `numpy`, `pandas` hay gói nào TensorFlow đang dùng thì **không cài**, hãy báo Thanh Tùng.
 - **Thử với thư viện có sẵn trước.** Nếu preprocess và pytest đều đạt thì không cần cài thêm gì.
-- Không cài `requirements-dev.txt` trên Kaggle, vì có thể làm hỏng kernel.
+- Không cài `requirements-dev.txt` trên Kaggle, vì có thể làm hỏng kernel. `requirements-xgb.txt` cũng không cần khi làm C.
 
 ```python
 !python "{REPO}/entrypoint/run_preprocess.py"
@@ -218,13 +220,14 @@ save_predictions(pred, "lstm", "val", clean, seed=cfg.SEED)  # predictions/lstm_
   - **Chỉ thêm vào `X_day`, không thêm vào `X_seq`.** Chọn cột theo tên, không tự tạo cột tương tự. Mỗi bộ cột khác nhau tính là một cấu hình.
   - Các cột chỉ cần lịch của ngày D và các ngày trước đó. `is_prev_holiday` là `is_holiday` của D−1, bật bất kể D có là lễ hay không. `is_major_holiday` chỉ tính ngày lễ thật của Năm mới, Tạ ơn và Giáng sinh, không tính nghỉ bù.
   - `n_holidays_prev7` không phải cờ 0/1 (giá trị 0–2 trong train và val). **Giữ số nguyên, không scale.**
-  - **Để có các cột này:** sau khi nhánh `calendar-flags` được gộp, gộp `main` mới nhất vào nhánh `lstm`. Nếu dùng cách A trên Kaggle thì upload phiên bản mới và cập nhật `PJME_GIT_COMMIT`.
+  - **Để có các cột này:** nhánh `calendar-flags` đã được gộp vào `main` (pull request #2). Hãy gộp `main` mới nhất vào nhánh `lstm`. Nếu dùng cách A trên Kaggle thì upload phiên bản mới và cập nhật `PJME_GIT_COMMIT`.
 - **Nhóm metric ngày đặc biệt:** `evaluate` trả về thêm dòng `special_days` / `holiday_or_flag`, gồm các ngày là lễ hoặc có ít nhất 1 trong 5 cờ bật (không tính `n_holidays_prev7`). Val có 26 ngày. A dùng nhóm này trong luật giữ nhóm cờ. C vẫn chọn cấu hình theo `overall` MAPE (KH 4.4, 4.5).
 - **B dùng cột lịch theo C:** model B (XGBoost-raw) dùng các cột dạng thô tương ứng với cột lịch của cấu hình LSTM cuối (ví dụ `doy_sin/cos` → `dayofyear`), kể cả các cột ngày đặc biệt nếu C dùng. B chỉ tune sau khi C đã chốt. Khi chốt, **gửi Thanh Tùng danh sách cột lịch đã dùng** trong `X_seq` và `X_day` (KH 5B).
 - **Loss:** chọn MSE hoặc MAE khi tune trên val, và ghi rõ lựa chọn cuối.
 - **Chọn cấu hình:** theo `overall` MAPE trên val. **Early stopping** dùng loss của model trên val. **Không retrain** trên train+val.
 - **Seed:** khi tune dùng seed 42.
   - Nếu 2–3 cấu hình tốt nhất có MAPE trên val sát nhau, chạy lại các cấu hình đó với seed 42, 43, 44, rồi chọn theo MAPE trung bình.
+  - **"Sát nhau"** (áp dụng cho A và C): `overall` MAPE trên val (seed 42) cách cấu hình tốt nhất **không quá 0,05 điểm phần trăm**. Trong code, so `MAPE − MAPE_tốt_nhất ≤ 0,05 + 1e-9`. Lấy tối đa 3 cấu hình, tính cả cấu hình tốt nhất. Nếu chỉ có cấu hình tốt nhất thì chọn luôn cấu hình đó, không cần chạy thêm seed để chọn (KH 4.5).
   - Cấu hình cuối chạy đủ seed 42, 43, 44, báo cáo mean ± std.
 - **Ngân sách: 20 cấu hình** (A, B và C mỗi model 20), tính cả việc thử các bộ cột lịch, tune tham số và loss.
   - Đếm theo cấu hình, không đếm theo số lần train. Chạy lại cùng cấu hình với seed khác thì không tính thêm.
@@ -247,6 +250,7 @@ save_predictions(pred, "lstm", "val", clean, seed=cfg.SEED)  # predictions/lstm_
   git push
   ```
 - **Code chung:** không tự sửa `config/` và các file trong `src/` (trừ `src/pipelines/`). Nếu cần sửa thì đề xuất. Thanh Tùng chốt và cập nhật KH **trước khi** sửa code.
+- **`FINAL_MODELS` trong `config/settings.py`: chỉ Thanh Tùng sửa.** Khi chốt C, Bảo gửi cấu hình cuối cho Thanh Tùng để thêm vào, **không tự sửa phần này**, kể cả trên nhánh `lstm` (KH 4.5).
 - **Chỗ đặt file:** code LSTM ở `src/pipelines/lstm_*.py`, notebook ở `notebooks/lstm_*.ipynb`. Hai người không cùng sửa một notebook.
 - **Không commit** file dữ liệu trong `data/02-preprocessed/`.
 - **Commit message:** không thêm dòng Co-Authored-By. Nếu dùng coding agent, nhắc agent quy tắc này.
@@ -258,7 +262,7 @@ save_predictions(pred, "lstm", "val", clean, seed=cfg.SEED)  # predictions/lstm_
 - [ ] Mỗi lần chạy (mỗi cấu hình, mỗi seed) đã ghi 1 dòng vào `results/lstm.csv` bằng `log_result`. Không sửa dòng cũ.
 - [ ] Cột `git_commit` là commit của code đã chạy, không phải `unknown` và không có `-dirty`. Nên commit code trước khi chạy chính thức.
 - [ ] Cấu hình cuối đã chạy đủ 3 seed (42, 43, 44).
-- [ ] **Chưa xem test khi chưa chốt model.** Chỉ mở test khi `cfg.FINAL_MODELS` đã có **cả A, B và C** (`xgb`, `xgb-raw`, `lstm`). Không tự tính metric trên test bằng cách khác. Khi chốt LSTM, gửi cấu hình, gồm cả danh sách cột lịch, cho Thanh Tùng để thêm vào `FINAL_MODELS` (KH 4.5).
+- [ ] **Chưa xem test khi chưa chốt model.** Chỉ mở test khi `cfg.FINAL_MODELS` đã có **cả A, B và C** (`xgb`, `xgb-raw`, `lstm`). Không tự tính metric trên test bằng cách khác. Khi chốt LSTM, gửi cấu hình cuối, gồm cả danh sách cột lịch, cho Thanh Tùng để thêm vào `FINAL_MODELS`. **Không tự sửa `FINAL_MODELS`** (KH 4.5).
 
 ## 8. Việc đang chờ Bảo
 

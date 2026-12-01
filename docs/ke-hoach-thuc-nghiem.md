@@ -1,6 +1,6 @@
 # Kế hoạch thực nghiệm và các thống nhất — Đồ án CS114: Dự báo phụ tải điện PJME
 
-> Cập nhật: 30/11/2026 (bản 13 — đã cài đặt 6 cột ngày đặc biệt (`CAL_FLAG_COLS`, kèm lý do của `is_major_holiday`) và nhóm metric `special_days`, ngưỡng 0,05 điểm phần trăm cho các bước ablation không phải nhóm cờ; bản 12 — đổi điều kiện 2 của luật giữ nhóm cờ và thêm kế hoạch cho nhóm metric ngày đặc biệt (chưa cài đặt), ablation của A làm cộng dồn, chốt cách tính cột "hôm qua là lễ" và cột số ngày lễ, ghi rõ cột lịch của B (có `dayofyear`); bản 11 — mô tả lại notebook 01 theo hướng khám phá và thêm kết quả chính, feature của A chốt bằng ablation trên val, kế hoạch thêm 6 cột ngày đặc biệt (chưa cài đặt), ngân sách 20 cấu hình, thứ tự ablation của A và luật giữ nhóm cờ, 5A là bộ feature khởi điểm, B dùng cột lịch theo C, nhánh theo chủ đề; bản 10 — đổi thứ tự bước 3 và 4, quy tắc loại ngày tổng quát và số ngày từng tập, tên file dự báo, quy tắc ngày cao điểm, cơ chế chặn test, mỗi model một file kết quả, quy ước git; chốt quy tắc scale `y`, giờ imputed khi train, cách chọn cấu hình và 7 cờ ngày lễ của B; bản 9 — đổi quy tắc `is_holiday`, thêm cột `imputed` và định dạng file sạch, loại mẫu D = 10/12/2010, metric bỏ các giờ có `imputed` khác 0, model B dùng lịch dạng thô; bản 8 — làm rõ cách fit scaler của LSTM, sửa lý do không dùng MinMaxScaler, thêm quy tắc scale `y`; bản 7 — chốt mốc Sandy, thêm kết quả notebook 00; bản 6 — thêm phân công). Đây là **nguồn sự thật** cho mọi quyết định của nhóm. Các mục ghi **[ĐÃ CHỐT]** không được tự ý thay đổi. Muốn đổi thì nhóm thống nhất trước, cập nhật file này, rồi mới sửa code.
+> Cập nhật: 01/12/2026 (bản 22 — cập nhật trạng thái: đã chạy `curve`, notebook kết quả A đã xong; thêm quan sát về learning curve (mục 8); viết lại cách đọc phân tích sai số và mức thay đổi tải (mục 5A và 8; cách tính và ngưỡng không đổi); ghi rõ lý do của hạn chế thời tiết; bản 21 — thêm lệnh `curve` và các quy tắc vẽ của notebook kết quả A (mục 5A); thêm phân tích sai số và mức thay đổi tải so với hôm trước (mục 5A, kết quả ở mục 8); ghi rõ chỉ Thanh Tùng sửa `FINAL_MODELS` (mục 4.5); sửa lỗi làm tròn ở mục 8 (0,573 thành 0,574); bản 20 — cập nhật trạng thái: đã chọn cấu hình cuối #19 của A và ghi vào `FINAL_MODELS`; thêm quan sát về cấu hình cuối và importance cho báo cáo (mục 8); bản 19 — cập nhật trạng thái: đã chạy #1–20 của A, chưa chọn cấu hình cuối; thêm quan sát về loss và tune cho báo cáo (mục 8); bản 18 — cập nhật trạng thái: đã chạy #1–6 của A, đang giữ #3; thêm lưu ý cho báo cáo về lý do của #6 và về `special_days` (mục 8); bản 17 — cập nhật trạng thái: đã chạy #1–5 của A; thêm lưu ý cho báo cáo về #2 và #4 (mục 8); chọn ứng viên 1 cho #6; bản 16 — viết lại quy tắc chống rò rỉ ở mục 4.3 thành nguyên tắc chung (làm rõ cách diễn đạt, không đổi nội dung đã chốt); cập nhật trạng thái: đã chạy #1 của A; bản 15 — đặc tả model A (mục 5A): định nghĩa feature, tham số cố định, danh sách tune, file phụ, cách chạy lại, feature importance; phân bổ lại 20 cấu hình của A, có tối đa 2 cấu hình cho thay đổi feature do quan sát, chọn trong danh sách 3 ứng viên cố định (mục 4.5); ngưỡng "sát nhau" cho A và C; làm rõ quy tắc lag < 24 giờ và tên file dự báo; thêm `requirements-xgb.txt`; thêm hạn chế về thời tiết và các hướng mở rộng; bản 14 — cập nhật trạng thái ở mục 9 và 10: đã gộp `calendar-flags` vào `main`, đã bàn giao cho Hồng Bảo, đang làm model A; bản 13 — đã cài đặt 6 cột ngày đặc biệt (`CAL_FLAG_COLS`, kèm lý do của `is_major_holiday`) và nhóm metric `special_days`, ngưỡng 0,05 điểm phần trăm cho các bước ablation không phải nhóm cờ; bản 12 — đổi điều kiện 2 của luật giữ nhóm cờ và thêm kế hoạch cho nhóm metric ngày đặc biệt (chưa cài đặt), ablation của A làm cộng dồn, chốt cách tính cột "hôm qua là lễ" và cột số ngày lễ, ghi rõ cột lịch của B (có `dayofyear`); bản 11 — mô tả lại notebook 01 theo hướng khám phá và thêm kết quả chính, feature của A chốt bằng ablation trên val, kế hoạch thêm 6 cột ngày đặc biệt (chưa cài đặt), ngân sách 20 cấu hình, thứ tự ablation của A và luật giữ nhóm cờ, 5A là bộ feature khởi điểm, B dùng cột lịch theo C, nhánh theo chủ đề; bản 10 — đổi thứ tự bước 3 và 4, quy tắc loại ngày tổng quát và số ngày từng tập, tên file dự báo, quy tắc ngày cao điểm, cơ chế chặn test, mỗi model một file kết quả, quy ước git; chốt quy tắc scale `y`, giờ imputed khi train, cách chọn cấu hình và 7 cờ ngày lễ của B; bản 9 — đổi quy tắc `is_holiday`, thêm cột `imputed` và định dạng file sạch, loại mẫu D = 10/12/2010, metric bỏ các giờ có `imputed` khác 0, model B dùng lịch dạng thô; bản 8 — làm rõ cách fit scaler của LSTM, sửa lý do không dùng MinMaxScaler, thêm quy tắc scale `y`; bản 7 — chốt mốc Sandy, thêm kết quả notebook 00; bản 6 — thêm phân công). Đây là **nguồn sự thật** cho mọi quyết định của nhóm. Các mục ghi **[ĐÃ CHỐT]** không được tự ý thay đổi. Muốn đổi thì nhóm thống nhất trước, cập nhật file này, rồi mới sửa code.
 
 ## 1. Bối cảnh
 
@@ -206,7 +206,8 @@ Kết quả là 1 file sạch: `data/02-preprocessed/PJME_clean.csv`. Không ai 
 - Chưa dùng biến ngoài như nhiệt độ. Nếu thêm sau thì thêm cho cả 2 model.
 - **Quy tắc công bằng:** mọi feature của XGBoost phải tính được từ cửa sổ 168 giờ và thông tin lịch. Cụ thể:
   - Không dùng `lag_364`.
-  - Không dùng lag < 24 giờ.
+  - **Mọi feature chỉ được dùng tải đến hết 23:00 ngày D−1 (thời điểm dự báo).**
+    - *Ghi chú (01/12/2026):* đây là làm rõ cách diễn đạt, không đổi nội dung đã chốt. Test chống rò rỉ của A kiểm tra đúng nguyên tắc này: đổi mọi giá trị tải từ 00:00 ngày D trở đi thì không feature nào được thay đổi (`tests/test_xgboost_features.py`).
   - Rolling và các thống kê chỉ tính đến hết ngày D−1.
 
 ### 4.4 Đánh giá (code chung)
@@ -217,6 +218,7 @@ Kết quả là 1 file sạch: `data/02-preprocessed/PJME_clean.csv`. Không ai 
   - **Test (3 giờ):** 12/03/2017 02:00 và 11/03/2018 02:00 (nội suy), 05/11/2017 01:00 (gộp trung bình).
 - **File dự báo:** `predictions/<model>_<split>[_seed<k>].csv`, ví dụ `naive_val.csv`, `lstm_test_seed42.csv`.
   - `<model>` là một trong `naive`, `xgb` (A), `xgb-raw` (B), `lstm` (C). `<split>` là `val` hoặc `test`.
+  - **A và C luôn có `_seed<k>`**, kể cả khi chỉ chạy 1 seed (ví dụ `xgb_val_seed42.csv`). Naive không có.
   - Gồm các cột `datetime, y_true, y_pred` (MW), có đủ 24 giờ của mọi ngày trong tập. Mọi model tạo bảng này bằng `to_predictions`, rồi ghi bằng `save_predictions`.
 - **`check_predictions` báo lỗi khi:** sai cột; nhãn thời gian bị trùng, thiếu hoặc thừa; có NaN hoặc vô cực; `y_true` khác file sạch; có `y_pred` ngoài khoảng **5.000–100.000 MW**. Khoảng này dùng để bắt lỗi quên inverse-transform. Khoảng được chọn dựa trên train (14.544–62.009 MW), không dựa vào test. Nó không bắt được lỗi dùng sai scaler nếu kết quả vẫn nằm trong khoảng.
 - Công thức: MAPE = mean(|y − ŷ| / y) × 100. Metric của mỗi nhóm tính trên tất cả các giờ của nhóm, không lấy trung bình metric của từng ngày.
@@ -243,27 +245,54 @@ Kết quả là 1 file sạch: `data/02-preprocessed/PJME_clean.csv`. Không ai 
   1. Khi gọi hàm, truyền `allow_test=True` và `model`.
   2. `FINAL_MODELS` trong config đã có cấu hình của **cả `xgb`, `xgb-raw` và `lstm`** (`TEST_GATE_MODELS`), tức là đã chốt A, B, C. `naive` không có gì để tune nên không cần chốt.
 
-  Chốt model nào thì ghi cấu hình vào `FINAL_MODELS` và commit, để git lưu thời điểm chốt. Không đổi cấu hình sau khi đã xem test. Cơ chế này chỉ ngăn nhầm lẫn, không ngăn được việc cố tình tự tính.
+  Chốt model nào thì ghi cấu hình vào `FINAL_MODELS` và commit, để git lưu thời điểm chốt. **Chỉ Thanh Tùng sửa `FINAL_MODELS`**; Hồng Bảo gửi cấu hình cuối của C cho Thanh Tùng để thêm vào. Không đổi cấu hình sau khi đã xem test. Cơ chế này chỉ ngăn nhầm lẫn, không ngăn được việc cố tình tự tính.
 - **Loss là một cấu hình được tune trên val**, cho cả hai model. XGBoost chọn giữa `reg:squarederror` và `reg:absoluteerror`, LSTM chọn giữa MSE và MAE. Ghi rõ lựa chọn cuối.
 - **Ngân sách: 20 cấu hình cho mỗi model (A, B, C)** (chốt ngày 30/11/2026).
   - **Tính cả** ablation feature (gồm cấu hình mốc), tune tham số và loss. Mỗi bộ feature, bộ cột lịch hoặc cách biến đổi target khác nhau là một cấu hình, và phải có trong cột `config`.
   - Đếm theo cấu hình, không đếm theo số lần train. Chạy lại cùng một cấu hình với seed khác thì không tính thêm.
   - Ghi dải tham số đã thử và **số cấu hình đã thử** cho A, B và C.
+- **Phân bổ 20 cấu hình của A** (chốt ngày 01/12/2026, trước khi chạy cấu hình đầu tiên):
+
+  | Cấu hình | Nội dung |
+  |---|---|
+  | #1 | Mốc 5A, target `y` |
+  | #2–5 | Bốn bước ablation cộng dồn ở dưới |
+  | #6–7 | Tối đa 2 **thay đổi feature do quan sát**, chọn trong danh sách 3 ứng viên cố định (xem dưới) |
+  | #8 | Cấu hình đang giữ, chỉ đổi loss thành `reg:absoluteerror` |
+  | #9–20 | Tune 6 bộ tham số × 2 loss, danh sách khai báo trước (mục 5A) |
+
+  Số thứ tự trên ứng với trường hợp dùng cả #6 và #7. Nếu không dùng hết thì các cấu hình sau được dồn lên, và **số cấu hình còn dư chuyển sang tune** (cách dùng ở mục 5A). Tổng luôn là 20.
 - **Ablation của A làm cộng dồn** (chốt ngày 30/11/2026), bắt đầu từ bộ khởi điểm 5A và theo thứ tự dưới đây. Mỗi bước chỉ thử một thay đổi, so với **cấu hình đang giữ** sau bước trước. Nếu đạt thì giữ thay đổi đó rồi mới sang bước tiếp theo, nếu không thì bỏ. Bước 2 dùng luật riêng ở dưới. Các bước khác theo **ngưỡng 0,05 điểm phần trăm** của `overall` MAPE trên val (chốt ngày 30/11/2026, trước khi chạy ablation):
   - **Thêm feature hoặc đổi target** (bước 1 và 3): giữ nếu MAPE **giảm ít nhất 0,05** điểm phần trăm.
   - **Bỏ feature** (bước 4): giữ việc bỏ nếu MAPE **không tăng quá 0,05** điểm phần trăm.
   - So bằng số chưa làm tròn. Ví dụ, từ 5,00% xuống 4,95% là giảm đúng 0,05 điểm phần trăm nên đạt.
   - **Khi so ngưỡng 0,05 trong code, dùng sai số 1e-9** (điểm phần trăm) để sai số số thực không làm đổi kết quả tại đúng ngưỡng. Thêm feature hoặc đổi target: giữ nếu `MAPE_cũ − MAPE_mới ≥ 0,05 − 1e-9`. Bỏ feature: giữ việc bỏ nếu `MAPE_mới − MAPE_cũ ≤ 0,05 + 1e-9`.
-  - Ablation quyết định **bộ feature và target của A**. Khi chọn cấu hình cuối theo `overall` MAPE, chỉ xét các cấu hình dùng đúng bộ đã giữ.
-  - **Giới hạn:** ablation chạy với **tham số mặc định**, nên một feature bị loại vẫn có thể có ích với bộ tham số khác. Phải nêu giới hạn này khi phân tích kết quả.
+  - Ablation và các thay đổi do quan sát (#6–7) quyết định **bộ feature và target của A**. Khi chọn cấu hình cuối theo `overall` MAPE, chỉ xét các cấu hình dùng đúng bộ đã giữ.
+  - **Giới hạn:** ablation chạy với **bộ tham số cố định ở mục 5A** (không phải toàn bộ giá trị mặc định của thư viện), nên một feature bị loại vẫn có thể có ích với bộ tham số khác. Phải nêu giới hạn này khi phân tích kết quả.
 
   Thứ tự các bước:
   1. Đổi target thành `y / M(1)`, với `M(1)` là mean của ngày D−1.
   2. Thêm nhóm 6 cột ngày đặc biệt (`CAL_FLAG_COLS`, mục 4.3).
   3. Thêm nhóm xu hướng: `trend_d1_vs_prev6` (mean ngày D−1 / trung bình mean các ngày D−2…D−7) và `diff_24_168` (`lag_24` − `lag_168`).
-  4. Bỏ `lag_168`.
+  4. Bỏ `lag_168`. **Chỉ bỏ cột `lag_168`**, vẫn giữ `diff_24_168` nếu nhóm xu hướng được giữ. Khi đó thông tin của `lag_168` vẫn còn, vì `lag_168 = lag_24 − diff_24_168`; `same_hour_mean_7d` cũng chứa một phần. Vì vậy không kết luận rằng "tải tuần trước không có ích" từ bước này.
 
   **Bỏ nhóm EWMA** khỏi ablation, vì half-life tốt nhất của cả hai loại đều nằm ở biên dưới của danh sách đã thử, và các feature này trùng nhiều thông tin với feature đã có. Theo |r| sau lịch, `ewma_same_hour` – `lag_24` là 0,933, `ewma_168h` – `last_23h` là 0,928 và `ewma_168h` – `mean_d1` là 0,992 (notebook 01, mục 2.1 và 2.2). Các ứng viên khác của notebook 01 không nằm trong thứ tự này.
+- **Thay đổi feature do quan sát trên val (#6–7 của A)** (chốt ngày 01/12/2026, danh sách ứng viên được chốt **trước khi chạy #1**):
+  - **Danh sách cố định gồm đúng 3 ứng viên.** Mỗi ứng viên là một thay đổi (chỉ thêm feature) và chỉ dùng `X_raw`. Định nghĩa đầy đủ ở mục 5A. Có test cho hai trường hợp biên h = 0 và h = 23 của ứng viên 1.
+
+    | Ứng viên | Feature | Nội dung |
+    |---|---|---|
+    | 1 | `load_d1_h_minus1` và `load_d1_h_plus1`, **luôn đi chung** | Tải giờ h−1 và giờ h+1 của ngày D−1. Với h = 0, giờ h−1 là 23:00 ngày D−2. Với h = 23, giờ h+1 là **NaN** vì thuộc ngày D |
+    | 2 | `peak_hour_d1` | Giờ có tải cao nhất trong ngày D−1 (0–23) |
+    | 3 | `range_d1` | `max_d1` − `min_d1` |
+
+  - **Các bước:**
+    1. Sau #5, tạo bảng sai số trên val của cấu hình đang giữ từ `evaluate`, gồm các nhóm: theo giờ, theo mùa, `special_days`, ngày cao điểm (kèm dòng `overall` để so). Bảng được lưu vào `results/xgb_val_errors.csv`.
+    2. Dựa vào bảng này, Thanh Tùng chọn **tối đa 2 thay đổi trong danh sách trên**. **Không thêm ứng viên ngoài danh sách**, không bỏ feature, không tách ứng viên 1 và không gộp các ứng viên vào một thay đổi. Script kiểm tra các điều này.
+    3. Khai báo cả danh sách (gồm cả trường hợp không dùng) và **lý do** trong `OBSERVED_CHANGES` rồi commit. Script ghi danh sách và lý do vào `results/xgb_runs.csv` **trước khi chạy**. Khi đã ghi thì không đổi danh sách nữa.
+    4. Chạy cộng dồn theo thứ tự đã khai báo. Giữ thay đổi nếu `overall` MAPE trên val **giảm ít nhất 0,05** điểm phần trăm, như bước 1 và 3 của ablation.
+  - **Ứng viên không dùng ở #6–7** chỉ được thử **sau khi đã chốt A**, và phải ghi rõ là **ngoài kế hoạch** (mục 9).
+  - **Giới hạn:** danh sách được chốt trước, nhưng việc chọn ứng viên dựa trên sai số trên val, nên MAPE trên val dễ lạc quan hơn so với các bước đã định trước. Phải nêu rõ điều này trong báo cáo.
 - **Luật giữ nhóm 6 cột ngày đặc biệt trong ablation của A** (đặt trước khi chạy, không đổi sau khi xem kết quả):
   - Thử **cả 6 cột cùng lúc**. So cấu hình đang giữ sau bước 1 với chính cấu hình đó khi thêm 6 cột.
   - **Giữ cả nhóm** nếu đạt **cả hai** điều kiện trên val, nếu không thì bỏ cả nhóm:
@@ -275,9 +304,11 @@ Kết quả là 1 file sạch: `data/02-preprocessed/PJME_clean.csv`. Không ai 
 - **Seed:**
   - Khi tune: mỗi cấu hình chạy **1 seed (42)**.
   - Nếu 2–3 cấu hình tốt nhất có MAPE trên val sát nhau, chạy lại riêng các cấu hình đó với 3 seed (42, 43, 44), rồi chọn theo MAPE trung bình.
+  - **"Sát nhau", áp dụng cho A và C** (chốt ngày 01/12/2026): `overall` MAPE trên val (seed 42) cách cấu hình tốt nhất **không quá 0,05 điểm phần trăm**. Trong code, so với sai số 1e-9: `MAPE − MAPE_tốt_nhất ≤ 0,05 + 1e-9`. Lấy **tối đa 3 cấu hình**, tính cả cấu hình tốt nhất. Nếu chỉ có cấu hình tốt nhất thì chọn luôn cấu hình đó.
+  - Với A, cấu hình có `subsample = colsample_bytree = 1` không chạy thêm seed mà dùng kết quả của seed 42, vì seed không làm đổi kết quả. Nếu MAPE dùng để so bằng hệt nhau thì chọn cấu hình được thử trước.
   - Cấu hình cuối: LSTM chạy **3 seed (42, 43, 44)**, báo cáo mean ± std.
   - XGBoost chạy 1 seed (42) nếu `subsample = colsample_bytree = 1`. Nếu dùng subsampling thì áp dụng quy tắc giống LSTM.
-- `requirements.txt` chung, cố định phiên bản. Đường dẫn dữ liệu đặt trong `config/` để chạy được cả local lẫn Kaggle.
+- `requirements.txt` chung, cố định phiên bản. **xgboost không nằm trong file này.** Chỉ ai làm A hoặc B mới cần cài `requirements-xgb.txt` (gồm `requirements.txt` và `xgboost==3.2.0`). Đường dẫn dữ liệu đặt trong `config/` để chạy được cả local lẫn Kaggle.
 - **Ghi kết quả:** mỗi model một file `results/<model>.csv`, dùng `log_result`. Không dùng một file chung, để tránh conflict khi gộp nhánh.
   - Mọi file có cùng các cột (`RESULT_COLS` trong config): thời điểm chạy (UTC), git commit, model, config, loss, seed, số cấu hình đã thử, MAPE/MAE/RMSE trên val và test, MAPE năm 2017, thời gian train (giây), phần cứng.
   - **Cột `config`** gồm mọi tham số đã tune, **kể cả `loss`**, và không gồm seed. Cấu hình trong `FINAL_MODELS` cũng ghi như vậy, nên khi so cấu hình đã chốt thì so được cả loss. `log_result` báo lỗi nếu `loss` trong `config` khác tham số `loss`.
@@ -308,6 +339,115 @@ Kết quả là 1 file sạch: `data/02-preprocessed/PJME_clean.csv`. Không ai 
 - **Nếu dùng biến đổi target** (ví dụ `y / M(1)`), phải **đổi dự báo về MW trước khi tạo file dự báo và tính metric**. Loss giữa các cách biến đổi không so trực tiếp được, nên chỉ so bằng MAPE trên MW.
 - Early stopping trên val. Loss và seed theo mục 4.5.
 - Bộ feature là tham số cấu hình, để chạy B chỉ cần đổi config.
+
+#### Đặc tả model A (chốt ngày 01/12/2026, trước khi chạy cấu hình đầu tiên)
+
+Các giá trị trong phần này nằm trong `config/xgb_settings.py`. File này tách khỏi `settings.py` nên không ảnh hưởng đến C.
+
+**Dạng dữ liệu.** Mẫu lấy từ `get_target_days` và `make_windows`, **chỉ cho train và val**. Dòng `24·i + h` là giờ `h` của ngày thứ `i`. Hàm tạo feature chỉ nhận `X_raw` và `target_index`, không nhận `y` hay bảng sạch.
+
+**Định nghĩa feature.** Giờ `g` của ngày D−k nằm ở cột `24·(7−k) + g` của `X_raw`. Cột 0 là 00:00 ngày D−7, cột 167 là 23:00 ngày D−1. Trong bảng, `a:b` không gồm `b`.
+
+| Nhóm | Feature | Cách tính với giờ đích `h` | Dùng khi |
+|---|---|---|---|
+| `lag` | `lag_24`, `lag_48`, `lag_168` | `X[144+h]`, `X[120+h]`, `X[h]` | Mốc 5A |
+| `lag` | `same_hour_mean_7d` | Trung bình của `X[h], X[24+h], …, X[144+h]` | Mốc 5A |
+| `lag` | `load_d1_h_minus1` | `X[143+h]`. Với `h = 0` là `X[143]`, tức 23:00 ngày D−2 | Ứng viên 1 của #6–7 |
+| `lag` | `load_d1_h_plus1` | `X[145+h]` với `h` từ 0 đến 22. **`h = 23` là NaN**, không lấy giờ thuộc ngày D | Ứng viên 1 của #6–7 |
+| `d1_stats` | `mean_d1`, `max_d1`, `min_d1` | Mean, max, min của `X[144:168]` | Mốc 5A |
+| `d1_stats` | `last_23h` | `X[167]` | Mốc 5A |
+| `d1_stats` | `peak_hour_d1` | `argmax(X[144:168])`, từ 0 đến 23. Nếu bằng nhau thì lấy giờ sớm hơn | Ứng viên 2 của #6–7 |
+| `d1_stats` | `range_d1` | `max_d1 − min_d1` (MW) | Ứng viên 3 của #6–7 |
+| `calendar` | 6 cột `XGB_CAL_COLS` | Lịch của giờ đích, dạng thô | Mốc 5A |
+| `flags` | 6 cột `CAL_FLAG_COLS` | Lịch của ngày D, giống nhau ở cả 24 dòng | Ablation bước 2 |
+| `trend` | `trend_d1_vs_prev6` | `mean(X[144:168]) / mean(X[0:144])` | Ablation bước 3 |
+| `trend` | `diff_24_168` | `X[144+h] − X[h]` (MW) | Ablation bước 3 |
+
+Mốc 5A có **14 cột**, không gồm các feature ứng viên của #6–7. XGBoost coi NaN của `load_d1_h_plus1` là giá trị thiếu và tự học hướng rẽ nhánh cho các giá trị này, không điền giá trị thay thế. Thứ tự cột theo bảng và không đổi, vì thứ tự có thể ảnh hưởng đến kết quả khi `colsample_bytree` < 1. Cột "Nhóm" cũng là nhóm dùng cho permutation importance. Nhóm của các feature ứng viên được chốt luôn trong bảng trên.
+
+**Target.** Với `y / M(1)`, `M(1) = mean(X[144:168])`. Target của train và val được chia cho `M(1)` của từng ngày D, còn feature vẫn ở MW. Dự báo được nhân lại với `M(1)` trước khi gọi `to_predictions`.
+
+**Tham số cố định** (dùng cho mọi cấu hình, trừ các tham số được đổi khi tune):
+
+| Tham số | Giá trị | Ghi chú |
+|---|---|---|
+| `learning_rate` | 0,05 | Mặc định của thư viện là 0,3, mỗi cây thay đổi dự báo khá mạnh, nên khó so chênh lệch nhỏ cỡ 0,05 điểm phần trăm |
+| `max_depth`, `min_child_weight`, `reg_lambda` | 6, 1, 1 | Mặc định của thư viện. Không chọn `min_child_weight` lớn vì cờ hiếm nhất chỉ bật trong 14 ngày train |
+| `subsample`, `colsample_bytree` | 1, 1 | Không có nhiễu do lấy mẫu, chỉ cần 1 seed |
+| `gamma`, `reg_alpha` | 0, 0 | Không tune, vì tác động phụ thuộc vào thang đo của target |
+| `loss` (objective) | `reg:squarederror` | Early stopping theo `rmse`; với `reg:absoluteerror` thì theo `mae` |
+| `tree_method`, `max_bin`, `device`, `nthread` | `hist`, 256, `cpu`, 8 | Chạy trên CPU |
+| Số cây tối đa (`max_trees`) | 10.000 | Nếu chạm trần mà chưa dừng sớm thì ghi `hit_cap = 1`, vẫn dùng kết quả và không tăng trần |
+| `early_stopping_rounds` | 200 | Dùng chung cho mọi cấu hình. Khi dự báo chỉ dùng các cây đến `best_iteration` |
+| Seed | 42 | Các seed khác theo mục 4.5 |
+
+**Tune.** Mỗi bộ tham số dưới đây chạy với cả hai loss, `reg:squarederror` trước, để so hai loss trên cùng bộ tham số.
+- **Không gian tìm kiếm** (theo thứ tự này): `learning_rate` {0,02; 0,05} · `max_depth` {4, 6, 8, 10} · `min_child_weight` {1, 5, 20, 50} · `subsample` {0,7; 0,85; 1} · `colsample_bytree` {0,6; 0,8; 1} · `reg_lambda` {1, 5, 20}. Có 864 tổ hợp, bỏ bộ tham số cố định thì còn 863.
+- **Cách chọn:** tạo `rng = np.random.default_rng(42)`, rồi lấy 6 bộ chính bằng `rng.choice(863, size=6, replace=False)`. Bộ dự phòng lấy tiếp bằng `rng.choice(857)` từ cùng `rng`, trong 857 tổ hợp còn lại. Danh sách được ghi cố định trong config, và có test so với cách chọn này.
+
+| Bộ | Cấu hình | `learning_rate` | `max_depth` | `min_child_weight` | `subsample` | `colsample_bytree` | `reg_lambda` |
+|---|---|---|---|---|---|---|---|
+| 1 | #9–10 | 0,05 | 6 | 1 | 1 | 0,8 | 5 |
+| 2 | #11–12 | 0,05 | 8 | 1 | 0,85 | 1 | 20 |
+| 3 | #13–14 | 0,02 | 10 | 5 | 1 | 0,8 | 5 |
+| 4 | #15–16 | 0,05 | 8 | 50 | 0,85 | 0,8 | 1 |
+| 5 | #17–18 | 0,02 | 10 | 5 | 1 | 1 | 20 |
+| 6 | #19–20 | 0,02 | 4 | 20 | 1 | 0,8 | 5 |
+| Dự phòng | Khi #6–7 còn dư | 0,05 | 10 | 50 | 0,7 | 1 | 1 |
+
+- **Nếu #6–7 còn dư:** dư 2 cấu hình thì chạy bộ dự phòng với cả hai loss. Dư 1 thì chạy bộ dự phòng **sau cùng**, với loss của cấu hình có `overall` MAPE thấp nhất trong các ứng viên tính đến lúc đó.
+- **Ứng viên cho cấu hình cuối:** cấu hình đang giữ sau #7, cấu hình #8 và các cấu hình tune. Chọn theo `overall` MAPE trên val, luật "sát nhau" và quy tắc seed ở mục 4.5.
+- **Loss** trong cấu hình cuối được chọn cùng các tham số khác, không chọn riêng.
+
+**Ghi kết quả.** Chạy bằng `entrypoint/run_xgboost.py`, không chạy cấu hình trong notebook.
+- Mỗi lần chạy: `to_predictions` → `check_predictions` → `evaluate` (chỉ val) → `log_result` vào `results/xgb.csv`. Cột `config` gồm danh sách feature, target, loss và mọi tham số cố định ở trên (trừ seed).
+- **Script chỉ chạy khi code đã commit** (commit không có `-dirty` và không phải `unknown`), và chặn cấu hình thứ 21.
+- **`results/xgb_runs.csv`** (file phụ, chỉ thêm dòng) ghi số thứ tự cấu hình, bước, thay đổi, cấu hình được so, seed, commit, `overall` và `special_days` MAPE chưa làm tròn, `best_iteration`, `hit_cap`, quyết định và lý do. Cần file này vì `RESULT_COLS` không có `special_days`, nên `results/xgb.csv` không đủ để kiểm tra lại luật của nhóm cờ. `load_all_results` không đọc file này.
+- Nếu cặp (config, seed) đã có kết quả trong phiên bản chạy hiện tại thì dùng lại, không train lại. Riêng `report`, `final` và `curve` phải train lại cấu hình đang xét vì không lưu file model. Kết quả phải khớp MAPE đã ghi, và lần train này không thêm dòng kết quả.
+- **Chạy lại do lỗi code:** tăng `RUN_VERSION` và ghi lý do vào `RERUN_REASONS` rồi commit. Các dòng cũ được giữ nguyên, và **chỉ kết quả của phiên bản mới được dùng**. Vì vậy mọi bước phải chạy và xét lại từ đầu. Cấu hình không đổi thì không tính thêm, cấu hình mới phát sinh vẫn tính vào 20.
+- Chỉ lưu file dự báo val của cấu hình cuối. Chưa tạo dự báo test.
+
+**Dự báo test (sau khi mở test).** Không lưu file model. Train lại **trên train** với cùng cấu hình và seed, early stopping trên val. Dự báo val phải khớp file đã lưu (lệch tối đa 0,01 MW) thì mới dự báo test. Nếu không khớp thì dừng và báo lại.
+
+**Feature importance** (lệnh `final`, sau khi đã chọn cấu hình cuối, **chỉ trên val**). Kết quả lưu ở `results/xgb_importance.csv`, notebook chỉ đọc file này và vẽ hình. Nếu cấu hình cuối có nhiều seed thì tính cho từng seed.
+- **Gain:** lấy từ các cây đến `best_iteration`. Lưu cả `gain` (trung bình mỗi lần tách) và `total_gain` (tổng).
+- **SHAP:** dùng `Booster.predict(..., pred_contribs=True)`, chỉ với các cây đến `best_iteration`. Tính mean |SHAP| theo feature: chung, theo giờ và theo mùa, trên mọi giờ của val (kể cả 2 giờ imputed, vì SHAP không phải metric).
+- **Permutation theo nhóm:** nhóm `lag`, `d1_stats`, `calendar`, `flags` và `trend` (bỏ qua nhóm không có trong cấu hình cuối).
+  - Xáo trộn các dòng của val. Mọi cột trong nhóm dùng **cùng một hoán vị**. Lặp 5 lần với seed cố định, các nhóm và các seed của model dùng chung 5 hoán vị.
+  - Giá trị là mức tăng `overall` MAPE (điểm phần trăm) so với khi không xáo trộn, tính qua `evaluate`.
+- **Importance CHỈ dùng để giải thích, không dùng để sửa bộ feature.** Các giới hạn phải nêu khi phân tích:
+  - Gain và SHAP **bị chia sẻ giữa các feature tương quan** (ví dụ `mean_d1`, `max_d1` và `last_23h`), nên giá trị thấp của một feature không có nghĩa là thông tin đó không quan trọng.
+  - Với target `y / M(1)`, gain và SHAP **đo trên thang tỷ lệ**, không phải MW. `M(1)` dùng để đổi dự báo về MW không bị xáo trộn, nên permutation của nhóm `d1_stats` **không đo phần đóng góp này của `M(1)`**.
+  - Permutation theo dòng tạo ra các tổ hợp không có thật (ví dụ lag của buổi chiều đi với giờ đích ban đêm), nên có thể làm nhóm trông quan trọng hơn thực tế. Permutation không phải là ablation, vì model không được train lại.
+
+**Learning curve** (lệnh `curve`, chạy sau khi đã chốt model A, chốt ngày 01/12/2026). Chỉ dùng để giải thích, không dùng để đổi cấu hình.
+- Train lại đúng `FINAL_MODELS["xgb"]` với mọi seed của cấu hình cuối (#19: 42, 43, 44). Ghi `mae` trên train và val ở **mỗi vòng boosting** vào `results/xgb_learning_curve.csv`, gồm các cột `seed`, `iteration`, `train_mae`, `val_mae`. `iteration` tính từ 0 như `best_iteration`, và gồm cả các vòng sau `best_iteration` cho đến khi dừng sớm.
+- **Kiểm tra trước khi ghi:** `FINAL_MODELS["xgb"]` phải giống dòng `final` trong `xgb_runs.csv`. Với mỗi seed, `best_iteration` phải khớp hoàn toàn và `overall` MAPE trên val phải khớp số đã ghi (lệch tối đa 1e-6 điểm phần trăm). Nếu không khớp thì dừng và không ghi file. Chỉ ghi file khi mọi seed đều đạt.
+- Lệnh này không thêm dòng vào `xgb.csv` hay `xgb_runs.csv`, không đổi `FINAL_MODELS`, không lưu dự báo và không dùng test.
+- **Cách đọc:** loss đo trên **MW** (target `y`). Val cũng dùng cho early stopping, nên `best_iteration` được chọn theo chính đường val này. Loss của xgboost tính trên **mọi giờ, kể cả giờ imputed**, nên `val_mae` có thể hơi khác MAE của `evaluate`.
+
+**Notebook kết quả** (`notebooks/xgboost_results.ipynb`, chốt ngày 01/12/2026). Các quy tắc dưới đây được ghi **trước khi vẽ** và không đổi sau khi xem hình.
+- **Không train, không import xgboost, chỉ dùng val.** Notebook đọc các file kết quả của A, dự báo val của A và `naive_val.csv`. Metric của #19 và naive được tính qua `evaluate`. Bảng sạch phải được **cắt đến 31/12/2016 23:00 ngay sau khi đọc**, và notebook kiểm tra không còn giờ test. Các hằng số vẽ nằm trong `config/xgb_settings.py`.
+- **Hai tuần để vẽ dự báo và thực tế** được chọn theo lịch, không theo tải hay sai số: tuần thứ Hai–Chủ nhật chứa ngày 15/1 (**11–17/01/2016**) và ngày 15/7 (**11–17/07/2016**). Đây chỉ là ví dụ minh họa. Hình vẽ seed 42 và dải min–max của 3 seed. Dải này **không phải khoảng tin cậy**. Không vẽ trung bình dự báo của 3 seed, vì đó là một ensemble, không phải model đã chốt.
+- **Phân phối sai số** (#19, seed 42, val): sai số = **dự báo − thực tế**, nên giá trị dương là dự báo cao hơn thực tế. Sai số theo % là sai số chia cho tải thực tế. Vẽ chung cả val và tách theo 4 mùa, mỗi cột histogram rộng 500 MW hoặc 1 điểm phần trăm. Bảng gồm mean, median và các phân vị 1, 5, 25, 75, 95, 99%. **Chỉ loại các giờ imputed** (giống `evaluate`), không loại giờ nào khác, và trục phải chứa mọi giá trị.
+- **Sai số và mức thay đổi tải so với hôm trước** (#19, seed 42, mọi ngày của val). Phần này được thêm **sau khi xem hình hai tuần**, nhưng cách tính dưới đây được ghi **trước khi tính**. Chỉ dùng để giải thích, không dùng để chọn hay sửa model.
+  - **Sai số theo ngày** là trung bình của (dự báo − thực tế), đơn vị MW, trên các giờ không imputed. **Mức thay đổi** là tải trung bình ngày D trừ tải trung bình ngày D−1, tính trên đủ 24 giờ của bảng sạch (kể cả giờ imputed, để không làm lệch trung bình ngày). Không loại ngày nào.
+  - Báo hệ số tương quan Pearson và Spearman, kèm biểu đồ phân tán. Gọi là **âm rõ** nếu **cả hai hệ số ≤ −0,5**.
+  - **Cách đọc** (viết lại ngày 01/12/2026 **sau khi có kết quả**; cách tính và ngưỡng ở trên không đổi): nếu dự báo luôn có mức tải trung bình bằng hôm trước thì sai số = −(mức thay đổi) và r = −1. Tuy nhiên, **tương quan âm xuất hiện theo cách tính**: biến động bất ngờ của ngày D làm mức thay đổi tăng và sai số giảm cùng lúc (hoặc ngược lại), **kể cả với dự báo tốt**. Vì vậy, hệ số này **không đo được** việc dự báo lặp lại mức tải của hôm trước, và **không phải cơ sở** cho hạn chế thiếu dữ liệu thời tiết.
+- **10 hình** trong `results/figures/`:
+
+  | Hình | Nội dung |
+  |---|---|
+  | `xgb_ablation.png` | Bảng #1–6 kèm quyết định |
+  | `xgb_configs.png` | `overall` MAPE của 20 cấu hình (seed 42), nối 7 cặp loss |
+  | `xgb_loss_pairs.png` | 7 cặp cùng bộ tham số: `reg:squarederror` và `reg:absoluteerror` (seed 42) |
+  | `xgb_learning_curve.png` | MAE trên train và val theo vòng, đánh dấu `best_iteration` của từng seed |
+  | `xgb_hour_season.png` | MAPE theo giờ và theo mùa: #19 (mean ± std qua 3 seed) và naive |
+  | `xgb_weeks.png` | Dự báo và thực tế trong hai tuần ở trên |
+  | `xgb_residuals.png` | Phân phối sai số, chung và theo mùa |
+  | `xgb_persistence.png` | Sai số theo ngày và mức thay đổi tải so với hôm trước |
+  | `xgb_shap.png` | Top 10 feature theo mean \|SHAP\| |
+  | `xgb_permutation.png` | Permutation theo nhóm |
 
 ### C. LSTM (thiết kế ban đầu)
 
@@ -405,8 +545,9 @@ PJME/
 ├── README.md                # Giới thiệu dự án, cách bắt đầu
 ├── requirements.txt         # Thư viện cho code chung, biểu đồ, test (phiên bản tạm thời)
 ├── requirements-dev.txt     # Thêm thư viện để chạy notebook trên máy local
+├── requirements-xgb.txt     # Thêm xgboost, chỉ cần khi làm A hoặc B
 ├── pytest.ini               # Cấu hình pytest
-├── config/                  # Mốc split, mốc Sandy, đường dẫn, seed, cột feature
+├── config/                  # settings.py: cấu hình chung · xgb_settings.py: cấu hình riêng của model A
 ├── data/
 │   ├── 01-raw/              # PJME_hourly.csv gốc (không sửa)
 │   └── 02-preprocessed/     # Chuỗi sạch do preprocess tạo
@@ -414,13 +555,18 @@ PJME/
 ├── entrypoint/              # Script chạy từ dòng lệnh
 ├── notebooks/               # Gọi lại code trong src/, không viết lại
 │   ├── 00_data_audit.ipynb  # Kiểm tra dữ liệu gốc → bằng chứng cho tiền xử lý
-│   └── 01_eda.ipynb         # EDA trên chuỗi sạch → feature ứng viên kèm bằng chứng
+│   ├── 01_eda.ipynb         # EDA trên chuỗi sạch → feature ứng viên kèm bằng chứng
+│   └── xgboost_results.ipynb   # Kết quả của A trên val: chỉ đọc file và vẽ hình (mục 5A)
 ├── src/                     # Code chung: preprocess, calendar_features, make_samples, evaluate
 │   └── pipelines/           # Pipeline train/predict của từng model
-├── tests/                   # Kiểm tra cho code chung
+├── tests/                   # Kiểm tra cho code chung và pipeline
 ├── predictions/             # <model>_<split>[_seed<k>].csv
 └── results/
     ├── <model>.csv          # Kết quả của từng model (cùng bộ cột)
+    ├── xgb_runs.csv         # File phụ của A: từng lần chạy, quyết định và lý do (mục 5A)
+    ├── xgb_val_errors.csv   # Sai số trên val của cấu hình A đang giữ sau #5
+    ├── xgb_importance.csv   # Feature importance của cấu hình A cuối
+    ├── xgb_learning_curve.csv   # MAE trên train và val theo từng vòng của cấu hình A cuối
     └── figures/             # Biểu đồ cho báo cáo
 ```
 
@@ -450,7 +596,46 @@ PJME/
   - Khi nêu thời điểm min/max, dùng nhãn sau khi trừ 1 giờ hoặc ghi dạng khoảng giờ. Ví dụ: min lúc 03:00–04:00 ngày 30/10/2012, max lúc 16:00–17:00 ngày 02/08/2006.
   - Test là 01/2017 – 08/2018, không phải "test năm 2018". Khi diễn giải MAPE tổng, nêu việc tập test lệch mùa và báo kèm MAPE năm 2017.
   - Phần feature không có lag 1 năm. Rolling tính đến hết ngày D−1.
-  - Phần thiết lập thí nghiệm ghi rõ quy tắc seed: tune 1 seed, cấu hình cuối 3 seed.
+  - Phần thiết lập thí nghiệm ghi rõ quy tắc seed: tune 1 seed; cấu hình cuối của LSTM chạy 3 seed. Với XGBoost, cấu hình cuối chạy 3 seed nếu có lấy mẫu, nếu không thì 1 seed.
+  - **Phần hạn chế** nêu các ý sau:
+    - **Dữ liệu không có cột thời tiết** (mục 2). **Không dùng dữ liệu thời tiết là lựa chọn có chủ đích**, để A và C được so sánh trên cùng thông tin. Hạn chế này không dựa vào phân tích sai số và mức thay đổi tải ở dưới. Trong các nghiên cứu, thời tiết là nhóm feature quan trọng nhất (**cần trích dẫn nguồn khi viết báo cáo**).
+    - Val được dùng cho cả early stopping, ablation, thay đổi do quan sát và chọn cấu hình, nên MAPE trên val thường lạc quan hơn thực tế. Val chỉ có 26 ngày đặc biệt.
+    - Các giới hạn của ablation (mục 4.5) và của feature importance (mục 5A).
+  - **Phần phân tích ablation và thay đổi do quan sát của A** nêu các ý sau (số liệu trên val, seed 42, lấy từ `results/xgb_runs.csv`):
+    - **#2 (target `y / M(1)`) thất bại, trái với kỳ vọng từ EDA.** Notebook 01 cho thấy `y / M(1)` ổn định nhất giữa các năm, nhưng `overall` MAPE tăng từ 3,68% (#1) lên 3,83%, và `special_days` MAPE tăng từ 4,24% lên 4,67%.
+    - **#4 (nhóm xu hướng) bị bỏ vì cải thiện dưới ngưỡng, không phải vì không có ích.** So với #3, `overall` MAPE giảm 0,029 điểm phần trăm (3,62% → 3,60%), chưa đủ ngưỡng 0,05 đặt trước.
+    - **#6 (tải giờ h−1 và h+1 của ngày D−1) bị bỏ:** so với #3, `overall` MAPE tăng 0,007 điểm phần trăm (3,62% → 3,63%). Lý do chọn đã khai báo trong `OBSERVED_CHANGES` được giữ nguyên, nhưng báo cáo cần diễn đạt chặt hơn:
+      - Sai số ban ngày **nhìn chung** cao hơn ban đêm nhưng **không tăng đều**. Ví dụ (#3), MAPE giảm từ 3,19% (7 giờ) xuống 2,76% (9 giờ), và từ 5,03% (16 giờ) xuống 4,52% (20 giờ). Khoảng cách tới thời điểm dự báo luôn tăng theo giờ trong ngày, nên bảng sai số **không tách được** ảnh hưởng của hai yếu tố này.
+      - "Giờ đỉnh phần lớn suy ra được từ mùa" là **giả định, chưa kiểm tra**.
+    - **Quan sát, không phải kết luận** (`special_days` chỉ có 26 ngày; chênh lệch tính bằng điểm phần trăm so với cấu hình được so):
+
+      | Cấu hình | `overall` | `special_days` |
+      |---|---|---|
+      | #3 (nhóm cờ, so với #1) | −0,056 | −0,083 |
+      | #4 (nhóm xu hướng, so với #3) | −0,029 | −0,104 |
+      | #6 (tải giờ h−1 và h+1, so với #3) | +0,007 | −0,103 |
+
+      #4 và #6 đều giảm `special_days` khoảng 0,10 nhưng `overall` gần như không đổi (thay đổi dưới 0,05). Trong ba cấu hình này, chỉ nhóm cờ (#3) có **cả hai** mức giảm từ 0,05 trở lên.
+  - **Phần phân tích tune của A** nêu các **quan sát trên val** sau (seed 42, lấy từ `results/xgb_runs.csv`):
+    - **Loss:** `reg:absoluteerror` có `overall` MAPE thấp hơn `reg:squarederror` ở **7/7 cặp** cùng bộ tham số (gồm cặp #3 và #7), thấp hơn 0,05–0,19 điểm phần trăm.
+    - **Phần lớn mức giảm từ #3 đến cấu hình tốt nhất (#19) đến từ việc đổi loss.** `overall` MAPE giảm 0,077 điểm phần trăm từ #3 sang #7 (chỉ đổi loss), các tham số khác chỉ góp thêm khoảng 0,016 từ #7 sang #19. Cách tách này tính theo thứ tự đổi loss trước, không phải đóng góp độc lập. Với `reg:squarederror`, bộ tham số của #19 (là #18) có MAPE 3,72%, cao hơn #3 (3,62%).
+    - **#19 có `overall` thấp nhất (3,53%) nhưng `special_days` cao nhất (4,30%)** trong các cấu hình cách cấu hình tốt nhất không quá 0,05 điểm phần trăm (#19, #11, #20, #15, #7, #9). Luật chọn cấu hình chỉ xét `overall`, và chỉ lấy 3 cấu hình đầu để chạy thêm seed (mục 4.5).
+  - **Phần phân tích cấu hình cuối (#19) và importance của A** nêu các **quan sát trên val** sau:
+    - **#19 tốt nhất ở cả 3 seed nhưng chênh lệch nhỏ.** `overall` MAPE là 3,536 ± 0,007% (mean ± std qua 3 seed, `ddof=1`). Tính theo trung bình, #19 thấp hơn #11 chỉ 0,013 điểm phần trăm.
+    - **So với #3:** MAPE ngày cao điểm giảm 0,574 điểm phần trăm, còn `special_days` tăng 0,164 (trung bình 3 seed của #19 so với seed 42 của #3; #3 không lấy mẫu nên chỉ cần 1 seed). Hai nhóm chỉ có 19 và 26 ngày nên đây **chỉ là quan sát, không phải kết luận**.
+    - **Dùng SHAP làm bảng xếp hạng chính.** Permutation thấp của nhóm `flags` (+0,036 điểm phần trăm) **không có nghĩa là nhóm này vô ích**: 5 cờ chỉ bật trong 19/366 ngày của val, và trong ablation nhóm này giúp `overall` MAPE giảm 0,056 (#1 → #3).
+    - **EDA và model nhất quán ở hai feature đứng đầu, nhưng không khớp ở mọi feature.** `lag_24` và `last_23h` đứng hạng 1 và 2 theo SHAP, và cũng thuộc nhóm có r sau lịch cao nhất trong notebook 01 (train, mục 2.1): `last_23h` hạng 1 (0,84), `lag_24` hạng 3 (0,76). Hạng 2 trong EDA là `max_d1` (0,77), nhưng feature này chỉ đứng hạng 10 theo SHAP. SHAP bị chia sẻ giữa các feature tương quan, và hai thước đo khác nhau (tương quan trên train, SHAP trên val), nên không kết luận `max_d1` không quan trọng.
+    - **Sai số theo ngày và mức thay đổi tải so với hôm trước** (#19, seed 42, 366 ngày, cách tính ở mục 5A): Pearson **−0,429**, Spearman **−0,366**. Sai số trái dấu với mức thay đổi ở 62,6% số ngày.
+      - Tương quan âm nhưng **chưa đạt ngưỡng "âm rõ"** đặt trước (cả hai ≤ −0,5).
+      - **Tương quan âm xuất hiện theo cách tính:** biến động bất ngờ của ngày D làm mức thay đổi tăng và sai số giảm cùng lúc (hoặc ngược lại), **kể cả với dự báo tốt**. Vì vậy, hệ số này **không đo được** việc dự báo lặp lại mức tải của hôm trước.
+      - **Nhìn chung, các điểm nằm gần trục ngang hơn đường r = −1.** Theo chiều dọc, median khoảng cách là 644 và 1.212 MW (trung bình 935 và 1.589 MW), và 238/366 ngày (65%) gần trục ngang hơn. Khoảng cách tới trục ngang là độ lệch của dự báo so với thực tế, còn khoảng cách tới đường r = −1 là độ lệch so với hôm trước. Vì vậy, **model không chỉ lặp lại mức tải của hôm trước**.
+      - **Quan sát trên 3/5 ngày ví dụ** của hai tuần mẫu (13/01, 14/01, 14/07): dự báo trung bình gần mức tải của hôm trước hơn mức thực tế của ngày đó. Hai ngày 13/07 và 15/07 không như vậy: dự báo trung bình cao hơn cả tải trung bình của hôm trước và của ngày đó. Đây **không phải kết luận chung cho val**.
+      - **Giới hạn:** phân tích được thêm sau khi xem hai tuần mẫu, chỉ dùng một năm và một seed. Kết quả này không phải cơ sở cho hạn chế thiếu dữ liệu thời tiết.
+    - **Learning curve** (#19, 3 seed, MAE theo MW, lấy từ `results/xgb_learning_curve.csv`):
+      - Ba seed có dạng đường giống nhau: MAE giảm nhanh lúc đầu rồi chậm dần. Từ vòng 3.000 (mốc chọn sau khi xem hình, chỉ để mô tả) đến `best_iteration`, val chỉ giảm thêm 14–22 MW (1,1–1,8%), còn train giảm 59–94 MW.
+      - Tại `best_iteration`, val MAE cao hơn train MAE 306–339 MW. Sau 200 vòng nữa, val MAE chỉ cao hơn 0,3–1,0 MW, chưa thấy tăng mạnh. Các đường dừng ở đó, nên hình không cho biết val sẽ ra sao nếu train tiếp.
+      - **Giới hạn 1:** khoảng cách train–val **không chỉ do overfitting**, vì train (2002–2015) và val (2016) là hai giai đoạn khác nhau.
+      - **Giới hạn 2:** val **có thể lạc quan** vì cũng được dùng cho early stopping, và `best_iteration` là vòng có val MAE thấp nhất.
   - Phần Dataset chia làm 2 phần:
     - Chất lượng dữ liệu và tiền xử lý: lấy từ notebook 00, mỗi bước xử lý đi kèm bằng chứng.
     - EDA: lấy từ notebook 01.
@@ -474,7 +659,7 @@ PJME/
   - [x] `make_samples` tự phát hiện và loại mẫu D = 10/12/2010 dựa vào cột `imputed` (mục 4.2).
   - [x] `evaluate` không tính các giờ có `imputed` khác 0 (mục 4.4).
 - [x] Push code bước 1–3 lên `main` (30/11/2026).
-- [ ] Bàn giao cho Hồng Bảo (xem `docs/huong-dan-lam-viec.md`). Đánh dấu xong khi Bảo xác nhận đã nhận.
+- [x] Bàn giao cho Hồng Bảo: đã gửi hướng dẫn (`docs/huong-dan-lam-viec.md`) và báo các thay đổi của bản 13 (01/12/2026).
 - [x] **Bước 4:** `notebooks/01_eda.ipynb` (xong ngày 30/11/2026). Kết quả, danh sách ứng viên và 6 hình cho báo cáo đã được duyệt (mục 6).
 - [x] Gộp nhánh `eda` vào `main` qua pull request (30/11/2026).
 - [x] Kiểm tra quy tắc `is_holiday` và 7 cờ của B trên train: phù hợp, giữ nguyên cả hai (mục 4.3 và 5; chốt ngày 30/11/2026).
@@ -482,7 +667,8 @@ PJME/
 - [x] Chốt ngày 30/11/2026 (bản 12): điều kiện 2 của luật giữ nhóm cờ dùng nhóm ngày đặc biệt, ablation của A làm cộng dồn (mục 4.5); "hôm qua là lễ" bật bất kể D có là lễ hay không, cột số ngày lễ giữ số nguyên và không scale (mục 4.3); cột lịch của B theo bảng ở mục 5, có `dayofyear`.
 - [x] Chốt ngày 30/11/2026 (bản 13): tên 6 cột, `is_major_holiday` chỉ tính ngày lễ thật (mục 4.3); tên nhóm metric `special_days` / `holiday_or_flag` (mục 4.4); ngưỡng 0,05 điểm phần trăm cho các bước ablation không phải nhóm cờ (mục 4.5).
 - [x] **Bước 5:** 6 cột ngày đặc biệt trong `calendar_features`, nhóm metric `special_days` trong `evaluate`, config và test (code xong ngày 30/11/2026, trên nhánh `calendar-flags`).
-- [ ] Gộp nhánh `calendar-flags` vào `main` qua pull request, rồi báo Hồng Bảo. **Phải xong trước bước 2 của ablation của A.**
+- [x] Gộp nhánh `calendar-flags` vào `main` (pull request #2, 30/11/2026). Đã báo Hồng Bảo (01/12/2026).
+- [ ] Chốt cấu hình cuối của C, rồi gửi cấu hình và danh sách cột lịch cho Thanh Tùng (Hồng Bảo, xem mục 5, phần C).
 - [ ] **Khi làm B** (sau khi chốt cấu hình cuối của C): tách danh sách cột lịch của B khỏi `XGB_CAL_COLS`, và thêm 7 cờ vào config và pipeline.
 - [x] Chốt quy tắc giờ có `imputed` khác 0: dùng đầy đủ khi train và early stopping, chỉ loại khi báo cáo metric, áp dụng cho cả hai model (mục 4.5; chốt ngày 30/11/2026).
 - [x] Chốt cách chọn cấu hình: theo `overall` MAPE trên val. Early stopping dùng loss của model trên val (mục 4.5; chốt ngày 30/11/2026).
@@ -492,13 +678,30 @@ PJME/
 - [x] Chốt quy tắc scale `y`: dùng cùng scaler với cột tải trong `X_seq`, inverse-transform về MW trước khi tạo file dự báo và tính metric (mục 5, phần C; Thanh Tùng chốt ngày 30/11/2026).
 - [ ] Sửa notebook `LSTM_PJME_dayahead.ipynb` sau khi có code chung (Hồng Bảo, xem mục 10).
 - [ ] Có thêm Ridge (dùng chung feature với A) hay không.
-- [ ] Mở rộng nếu còn thời gian: thêm nhiệt độ (Meteostat) cho cả 2 model.
+- [x] Chốt ngày 01/12/2026 (bản 15): đặc tả model A (mục 5A), phân bổ 20 cấu hình của A (mục 4.5), ngưỡng "sát nhau" cho A và C. Docs, code và test của A đã được Thanh Tùng duyệt.
+- [ ] Làm model A theo mục 5A (Thanh Tùng). Trong đó:
+  - [x] Chạy #1 (mốc 5A) ngày 01/12/2026: `overall` MAPE trên val 3,68%, `special_days` 4,24%. Kết quả đã được duyệt.
+  - [x] Chạy ablation (#2–5) ngày 01/12/2026. Cấu hình đang giữ là **#3** (5A + 6 cột ngày đặc biệt, target `y`): `overall` MAPE trên val 3,62%, `special_days` 4,16%. Kết quả đã được duyệt.
+  - [x] Thanh Tùng chọn **1 thay đổi do quan sát (#6): ứng viên 1**, `load_d1_h_minus1` và `load_d1_h_plus1` (01/12/2026, khai báo trước khi chạy). Lý do được ghi nguyên văn trong `OBSERVED_CHANGES`. Suất còn lại chuyển sang bộ dự phòng (mục 5A), nên #7 là đổi loss, #8–19 là 6 bộ chính và #20 là bộ dự phòng.
+  - [x] Chạy #6 ngày 01/12/2026: `overall` MAPE trên val 3,63%, `special_days` 4,06%. **Bị bỏ** vì `overall` không giảm, nên vẫn giữ #3. Kết quả đã được duyệt.
+  - [x] Chạy đổi loss và tune (#7–20) ngày 01/12/2026, đã dùng hết 20/20 cấu hình. Tốt nhất ở seed 42 là #19 (`overall` MAPE trên val 3,53%). Các cấu hình "sát nhau" cần chạy thêm seed 43, 44 là #19, #11 và #20. Kết quả đã được duyệt.
+  - [x] Chạy `final` ngày 01/12/2026: thêm seed, chọn cấu hình cuối, tính importance và lưu dự báo val. Cấu hình cuối là **#19**: `overall` MAPE trên val 3,536 ± 0,007% qua 3 seed. Kết quả đã được duyệt.
+  - [x] **Đã chốt model A:** ghi #19 vào `FINAL_MODELS["xgb"]` (01/12/2026, commit riêng). Test vẫn bị chặn vì chưa chốt `xgb-raw` và `lstm`.
+  - [x] Chạy lệnh `curve` ngày 01/12/2026 (commit `899b3e3`): `best_iteration` và `overall` MAPE của cả 3 seed khớp số đã ghi. Kết quả đã được duyệt.
+  - [x] Làm `notebooks/xgboost_results.ipynb` với đủ 10 hình (quy tắc ở mục 5A). Notebook đã được duyệt ngày 01/12/2026.
+  - [x] Báo Hồng Bảo: chỉ Thanh Tùng sửa `FINAL_MODELS` (mục 4.5; đã báo ngày 01/12/2026).
+- [x] Chốt ngày 01/12/2026, trước khi chạy #1: #6–7 chỉ được chọn trong danh sách cố định gồm 3 ứng viên (mục 4.5).
+- [x] Báo Hồng Bảo: ngưỡng "sát nhau" áp dụng cho cả C (mục 4.5), và làm C thì không cần `requirements-xgb.txt` (01/12/2026).
+- [ ] Mở rộng nếu còn thời gian:
+  - (a) Thí nghiệm có nhiệt độ (ví dụ từ Meteostat) cho **cả A và C**, tách khỏi phép so sánh chính.
+  - (b) Các ứng viên trong danh sách ở mục 4.5 (tải giờ h±1 của ngày D−1, giờ đỉnh của ngày D−1, chênh lệch đỉnh–đáy) **không dùng ở #6–7**: chỉ thử **sau khi đã chốt A**, và ghi rõ là **ngoài kế hoạch**.
 
 ## 10. Trạng thái hiện tại
 
-- Đã có dữ liệu gốc `data/01-raw/PJME_hourly.csv` (từ 30/11/2026). Đã xong bước 1 (`notebooks/00_data_audit.ipynb`), bước 2, code của bước 3 (đã push lên `main`) và bước 4 (`notebooks/01_eda.ipynb`, đã gộp vào `main`). Đã xong code bước 5 trên nhánh `calendar-flags`. Việc tiếp theo: gộp nhánh này vào `main`, báo Hồng Bảo, rồi làm model A và C. Các việc còn lại, gồm bàn giao cho Hồng Bảo, xem mục 9.
-- Code chung đã có: `config/settings.py`, `src/preprocess.py`, `src/calendar_features.py`, `src/make_samples.py`, `src/evaluate.py`, `entrypoint/run_preprocess.py`, `entrypoint/run_baseline.py` và test trong `tests/`. Chưa có code model.
-- Đã có dự báo naive cho val và test trong `predictions/`. Mới chỉ xem metric trên val, **chưa tính metric trên test**. `FINAL_MODELS` đang trống.
+- Đã có dữ liệu gốc `data/01-raw/PJME_hourly.csv` (từ 30/11/2026). Đã xong bước 1 (`notebooks/00_data_audit.ipynb`), bước 2, code của bước 3, bước 4 (`notebooks/01_eda.ipynb`) và code của bước 5. Tất cả đã có trên `main`. Đã bàn giao cho Hồng Bảo (01/12/2026). **Đang làm model A trên nhánh `xgboost`** (đặc tả ở mục 5A, **đã chốt cấu hình #19, đã chạy `curve`, notebook kết quả A đã xong**). Các việc còn lại, gồm các việc chờ Hồng Bảo, xem mục 9.
+- Code chung đã có: `config/settings.py`, `src/preprocess.py`, `src/calendar_features.py`, `src/make_samples.py`, `src/evaluate.py`, `entrypoint/run_preprocess.py`, `entrypoint/run_baseline.py` và test trong `tests/`.
+- Đã viết code và test của model A trên nhánh `xgboost` (đã duyệt ngày 01/12/2026): `config/xgb_settings.py`, `src/pipelines/xgboost_*.py` và `entrypoint/run_xgboost.py`. Kết quả trên val nằm trong `notebooks/xgboost_results.ipynb`. Chưa có code model C.
+- Đã có dự báo naive cho val và test trong `predictions/`. Mới chỉ xem metric trên val, **chưa tính metric trên test**. `FINAL_MODELS` mới có `xgb` (#19), còn thiếu `xgb-raw` và `lstm` nên test vẫn bị chặn.
 - File sạch không nằm trong git. Sau khi clone, chạy `python entrypoint/run_preprocess.py` để tạo. Report in SHA-256 của file sạch để hai máy đối chiếu.
 - Notebook `LSTM_PJME_dayahead.ipynb` (chưa đưa vào repo) được viết trước khi có file này, nên **chưa khớp các mục đã chốt**:
   - Tự tiền xử lý riêng, không trừ 1 giờ.

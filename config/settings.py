@@ -165,7 +165,34 @@ RESULT_COLS = [
 TEST_GATE_MODELS = ("xgb", "xgb-raw", "lstm")
 # Cấu hình đã chốt: {tên model: dict mọi tham số đã tune, kể cả "loss", không gồm seed}.
 # Chốt model nào thì thêm model đó rồi commit. Không sửa sau khi đã xem test.
-FINAL_MODELS = {}
+FINAL_MODELS = {
+    # Model A, cấu hình #19, chốt ngày 01/12/2026. Giống hệt cột config trong results/xgb.csv
+    "xgb": {
+        "features": [
+            "lag_24", "lag_48", "lag_168", "same_hour_mean_7d",
+            "mean_d1", "max_d1", "min_d1", "last_23h",
+            "hour", "dayofweek", "month", "dayofyear", "is_weekend", "is_holiday",
+            "is_prev_holiday", "is_after_thanksgiving", "is_dec24", "is_dec26_31",
+            "is_major_holiday", "n_holidays_prev7",
+        ],
+        "target": "y",
+        "loss": "reg:absoluteerror",
+        "learning_rate": 0.02,
+        "max_depth": 4,
+        "min_child_weight": 20,
+        "subsample": 1.0,
+        "colsample_bytree": 0.8,
+        "reg_lambda": 5.0,
+        "gamma": 0.0,
+        "reg_alpha": 0.0,
+        "tree_method": "hist",
+        "max_bin": 256,
+        "device": "cpu",
+        "nthread": 8,
+        "max_trees": 10000,
+        "early_stopping_rounds": 200,
+    },
+}
 
 # ------------------------------------------------- Hằng số của notebook 00
 AUDIT_SPIKE_REVIEW_PCT = 10.0              # ngưỡng để xem lại, không phải để kết luận lỗi
