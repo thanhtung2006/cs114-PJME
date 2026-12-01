@@ -105,5 +105,5 @@ PJME/
 - Đã xong bước 4: `notebooks/01_eda.ipynb` và 13 hình `results/figures/01_*.png`, trong đó 6 hình được chọn cho phần Dataset của báo cáo.
 - Đã xong code bước 5: 6 cột ngày đặc biệt trong `calendar_features`, nhóm metric `special_days` trong `evaluate` và test.
 - Code của bước 1–5 đã có trên `main`. Đã bàn giao cho Hồng Bảo (01/12/2026).
-- Đang làm model A trên nhánh `xgboost` (đặc tả ở mục 5A của docs). Đã chạy #1–6 (mốc, ablation và thay đổi do quan sát), đang giữ #3.
+- Đang làm model A trên nhánh `xgboost` (đặc tả ở mục 5A của docs). Đã chạy #1–20 (mốc, ablation, thay đổi do quan sát và tune), chưa chọn cấu hình cuối.
 - Chi tiết xem mục 9 và 10 của `docs/ke-hoach-thuc-nghiem.md`.
