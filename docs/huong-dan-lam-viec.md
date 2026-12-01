@@ -1,6 +1,6 @@
 # Hướng dẫn làm việc cho thành viên mới
 
-> Cập nhật: 01/12/2026, theo docs bản 20. Trước mắt dành cho **Hồng Bảo** (model C, LSTM).
+> Cập nhật: 01/12/2026, theo docs bản 21. Trước mắt dành cho **Hồng Bảo** (model C, LSTM).
 >
 > File này chỉ tóm tắt. **Nguồn sự thật là [ke-hoach-thuc-nghiem.md](ke-hoach-thuc-nghiem.md)**, trong file này gọi là **KH** (ví dụ "KH 4.2" là mục 4.2). Nếu hai file khác nhau thì làm theo KH và báo lại.
 
@@ -250,6 +250,7 @@ save_predictions(pred, "lstm", "val", clean, seed=cfg.SEED)  # predictions/lstm_
   git push
   ```
 - **Code chung:** không tự sửa `config/` và các file trong `src/` (trừ `src/pipelines/`). Nếu cần sửa thì đề xuất. Thanh Tùng chốt và cập nhật KH **trước khi** sửa code.
+- **`FINAL_MODELS` trong `config/settings.py`: chỉ Thanh Tùng sửa.** Khi chốt C, Bảo gửi cấu hình cuối cho Thanh Tùng để thêm vào, **không tự sửa phần này**, kể cả trên nhánh `lstm` (KH 4.5).
 - **Chỗ đặt file:** code LSTM ở `src/pipelines/lstm_*.py`, notebook ở `notebooks/lstm_*.ipynb`. Hai người không cùng sửa một notebook.
 - **Không commit** file dữ liệu trong `data/02-preprocessed/`.
 - **Commit message:** không thêm dòng Co-Authored-By. Nếu dùng coding agent, nhắc agent quy tắc này.
@@ -261,7 +262,7 @@ save_predictions(pred, "lstm", "val", clean, seed=cfg.SEED)  # predictions/lstm_
 - [ ] Mỗi lần chạy (mỗi cấu hình, mỗi seed) đã ghi 1 dòng vào `results/lstm.csv` bằng `log_result`. Không sửa dòng cũ.
 - [ ] Cột `git_commit` là commit của code đã chạy, không phải `unknown` và không có `-dirty`. Nên commit code trước khi chạy chính thức.
 - [ ] Cấu hình cuối đã chạy đủ 3 seed (42, 43, 44).
-- [ ] **Chưa xem test khi chưa chốt model.** Chỉ mở test khi `cfg.FINAL_MODELS` đã có **cả A, B và C** (`xgb`, `xgb-raw`, `lstm`). Không tự tính metric trên test bằng cách khác. Khi chốt LSTM, gửi cấu hình, gồm cả danh sách cột lịch, cho Thanh Tùng để thêm vào `FINAL_MODELS` (KH 4.5).
+- [ ] **Chưa xem test khi chưa chốt model.** Chỉ mở test khi `cfg.FINAL_MODELS` đã có **cả A, B và C** (`xgb`, `xgb-raw`, `lstm`). Không tự tính metric trên test bằng cách khác. Khi chốt LSTM, gửi cấu hình cuối, gồm cả danh sách cột lịch, cho Thanh Tùng để thêm vào `FINAL_MODELS`. **Không tự sửa `FINAL_MODELS`** (KH 4.5).
 
 ## 8. Việc đang chờ Bảo
 

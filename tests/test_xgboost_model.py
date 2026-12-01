@@ -130,6 +130,39 @@ def test_early_stopping_uses_val_loss_of_transformed_target(data, monkeypatch):
     assert {"gamma", "reg_alpha", "reg_lambda", "nthread", "max_bin"} <= set(params)
 
 
+@pytest.mark.parametrize("sampling", [{}, {"colsample_bytree": 0.6}])
+def test_history_does_not_change_training(data, sampling):
+    """Ghi thêm loss của train không được làm đổi dự báo hay điểm dừng sớm."""
+    options = {"loss": "reg:absoluteerror", **sampling}
+    plain, history = fit(data, **options), {}
+    recorded = xm.fit_model(make_trial(**options), *data, 42, history)
+    np.testing.assert_array_equal(plain.y_pred, recorded.y_pred)
+    assert plain.best_iteration == recorded.best_iteration
+    assert plain.booster.num_boosted_rounds() == recorded.booster.num_boosted_rounds()
+    assert not recorded.hit_cap                          # có dừng sớm, nên điểm dừng là thật
+
+
+def test_history_is_mae_in_mw_at_every_round(data):
+    """Loss đã ghi khớp MAE tự tính trên MW, và best_iteration là vòng val thấp nhất."""
+    train, val = data
+    history = {}
+    result = xm.fit_model(make_trial(loss="reg:absoluteerror"), train, val, 42, history)
+    assert list(history) == ["train", "val"]             # val đứng cuối để dừng sớm theo val
+    n_rounds = result.booster.num_boosted_rounds()
+    assert n_rounds == result.best_iteration + 1 + 5
+    losses = {name: values["mae"] for name, values in history.items()}
+    assert len(losses["train"]) == len(losses["val"]) == n_rounds
+    assert int(np.argmin(losses["val"])) == result.best_iteration
+    assert int(np.argmin(losses["train"])) != result.best_iteration
+
+    for name, windows in (("train", train), ("val", val)):
+        X = xm.build_features(windows.X_raw, windows.target_index, FEATURES)
+        for iteration in (0, result.best_iteration, n_rounds - 1):
+            pred = xm.predict_mw(result.booster, X, iteration, windows.X_raw, "y")
+            expected = np.abs(pred - windows.y).mean()
+            assert losses[name][iteration] == pytest.approx(expected, rel=1e-5)
+
+
 # ------------------------------------------------------------------- Importance
 def test_gain_only_uses_trees_up_to_best_iteration(ratio_fit):
     table = xi.gain_importance(ratio_fit)
@@ -239,6 +272,27 @@ def test_full_pipeline_on_toy_data(tmp_path, monkeypatch):
     assert list(saved.columns) == xcfg.IMPORTANCE_COLS and len(saved) == len(importance)
 
 
+def test_curve_on_toy_data(tmp_path, monkeypatch, capsys):
+    """Lệnh curve chạy bằng xgboost thật trên dữ liệu giả và khớp kết quả đã ghi."""
+    for module in (ex, evaluate_module):
+        monkeypatch.setattr(module, "get_git_commit", lambda *args, **kwargs: "abc123")
+    trial = make_trial(loss="reg:absoluteerror", colsample_bytree=0.6)
+    runner = ex.Runner(make_toy_load(), xm.fit_model, make_toy_cfg(tmp_path), make_xcfg())
+    runs = [
+        runner.run(trial, stage="seed", change=f"seed {seed}", seed=seed) for seed in (42, 43, 44)
+    ]
+    runner.append("final", [{"config_no": 1, "config": ex.trial_key(trial)}], "abc123")
+    runner.cfg.FINAL_MODELS = {"xgb": trial}
+    run_xgboost.print_curve(runner)
+    assert "khớp số đã ghi" in capsys.readouterr().out
+
+    saved = pd.read_csv(tmp_path / "results" / xcfg.CURVE_FILE)
+    for run in runs:
+        curve = saved[saved["seed"] == run.seed].set_index("iteration")
+        assert list(curve.index) == list(range(run.best_iteration + 1 + 5))
+        assert curve["val_mae"].idxmin() == run.best_iteration
+
+
 def test_script_runs_the_requested_step(tmp_path, monkeypatch, capsys):
     """Script chạy đúng lệnh, và dừng trước khi train nếu code chưa commit."""
     toy = make_toy_cfg(tmp_path)
@@ -247,6 +301,7 @@ def test_script_runs_the_requested_step(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(run_xgboost.experiment, "Runner", lambda clean, fit: runner)
     called = []
     monkeypatch.setattr(run_xgboost.experiment, "run_baseline", called.append)
+    monkeypatch.setattr(run_xgboost, "print_curve", lambda r: called.append("curve"))
 
     monkeypatch.setattr(ex, "get_git_commit", lambda *args: "abc123-dirty")
     with pytest.raises(ex.StepError, match="commit"):
@@ -256,5 +311,7 @@ def test_script_runs_the_requested_step(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(ex, "get_git_commit", lambda *args: "abc123")
     run_xgboost.main(["baseline"])
     assert called == [runner] and "0/20" in capsys.readouterr().out
+    run_xgboost.main(["curve"])
+    assert called == [runner, "curve"]
     with pytest.raises(SystemExit):
         run_xgboost.main(["test"])                       # không có lệnh nào dùng test

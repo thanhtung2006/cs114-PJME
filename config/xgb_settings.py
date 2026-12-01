@@ -4,6 +4,8 @@
 Cấu hình chung (mốc ngày, seed, cột lịch...) vẫn lấy từ config/settings.py.
 """
 
+import pandas as pd
+
 from config import settings
 
 MODEL = "xgb"
@@ -130,6 +132,8 @@ MAX_CLOSE_CONFIGS = 3                      # số cấu hình "sát nhau" tối 
 RUNS_FILE = "xgb_runs.csv"
 VAL_ERRORS_FILE = "xgb_val_errors.csv"
 IMPORTANCE_FILE = "xgb_importance.csv"
+CURVE_FILE = "xgb_learning_curve.csv"
+CURVE_COLS = ["seed", "iteration", "train_mae", "val_mae"]   # iteration tính từ 0, mae đo trên MW
 RUN_COLS = [
     "run_time", "git_commit", "run_version", "kind", "config_no", "stage", "change",
     "compared_with", "config", "seed", "val_mape", "val_special_mape",
@@ -144,3 +148,29 @@ IMPORTANCE_COLS = [
     "git_commit", "run_version", "config_no", "seed", "method", "unit",
     "level", "level_value", "name", "repeat", "value",
 ]
+
+# ------------------------------------ Hình trong notebooks/xgboost_results.ipynb
+# Quy tắc ở mục 5A của docs, được chốt trước khi vẽ và không đổi sau khi xem hình.
+# Hai tuần thứ Hai–Chủ nhật của val, chứa ngày 15/1 và 15/7 (chọn theo lịch)
+PLOT_WEEK_STARTS = {"DJF": pd.Timestamp("2016-01-11"), "JJA": pd.Timestamp("2016-07-11")}
+RESIDUAL_BIN_MW = 500
+RESIDUAL_BIN_PCT = 1                       # điểm phần trăm
+RESIDUAL_QUANTILES = (0.01, 0.05, 0.25, 0.5, 0.75, 0.95, 0.99)
+# Sai số và mức thay đổi tải: "âm rõ" nếu cả Pearson và Spearman không lớn hơn ngưỡng này
+PERSISTENCE_CLEAR_R = -0.5
+PERSISTENCE_EXAMPLE_DAYS = pd.DatetimeIndex(   # các ngày ví dụ trong hai tuần vẽ
+    ["2016-01-13", "2016-01-14", "2016-07-13", "2016-07-14", "2016-07-15"]
+)
+SHAP_TOP_N = 10
+FIGURE_FILES = {
+    "ablation": "xgb_ablation.png",
+    "configs": "xgb_configs.png",
+    "loss_pairs": "xgb_loss_pairs.png",
+    "learning_curve": "xgb_learning_curve.png",
+    "hour_season": "xgb_hour_season.png",
+    "weeks": "xgb_weeks.png",
+    "residuals": "xgb_residuals.png",
+    "persistence": "xgb_persistence.png",
+    "shap": "xgb_shap.png",
+    "permutation": "xgb_permutation.png",
+}

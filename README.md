@@ -81,7 +81,7 @@ PJME/
 4. `notebooks/01_eda.ipynb`: khám phá dữ liệu train để tìm **feature ứng viên** kèm bằng chứng, và chuẩn bị hình cho báo cáo. Notebook không chốt feature; val chỉ dùng để kiểm tra ngoại suy; không dùng test. Bước này có thể làm song song với model.
 5. Code chung đợt 3: thêm 6 cột ngày đặc biệt vào `calendar_features` và nhóm metric ngày đặc biệt vào `evaluate`.
 6. Làm model, A và C có thể làm song song, mỗi model có ngân sách 20 cấu hình:
-   - **A (XGBoost, Thanh Tùng):** chốt feature bằng ablation cộng dồn và tối đa 2 thay đổi do quan sát trên val, rồi tune theo danh sách đã khai báo (mục 4.5 và 5A của docs). Chạy bằng `python entrypoint/run_xgboost.py <lệnh>`, lần lượt với các lệnh `baseline`, `ablation`, `report`, `observe`, `tune`, `final`.
+   - **A (XGBoost, Thanh Tùng):** chốt feature bằng ablation cộng dồn và tối đa 2 thay đổi do quan sát trên val, rồi tune theo danh sách đã khai báo (mục 4.5 và 5A của docs). Chạy bằng `python entrypoint/run_xgboost.py <lệnh>`, lần lượt với các lệnh `baseline`, `ablation`, `report`, `observe`, `tune`, `final`. Sau khi chốt model, lệnh `curve` tạo dữ liệu learning curve.
    - **C (LSTM, Hồng Bảo):** được quyền dùng thêm 6 cột ngày đặc biệt.
    - **B (XGBoost-raw, Thanh Tùng):** chỉ tune sau khi chốt C, vì B dùng các cột lịch theo C.
 7. Chốt cả A, B, C, rồi mới đánh giá trên test (mục 4.5 của docs).

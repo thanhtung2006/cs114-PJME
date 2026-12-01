@@ -335,10 +335,13 @@ class Runner:
         self.append("run", [row], commit)
         return self._find(trial, seed)
 
-    def refit(self, run: Run):
-        """Train lại một cấu hình đã ghi (không thêm dòng); báo lỗi nếu MAPE không khớp."""
+    def refit(self, run: Run, **fit_options):
+        """Train lại một cấu hình đã ghi (không thêm dòng); báo lỗi nếu MAPE không khớp.
+
+        `fit_options` được truyền thêm cho hàm train, ví dụ `history`.
+        """
         self.require_commit()
-        fit = self.fit(run.trial, self.train, self.val, run.seed)
+        fit = self.fit(run.trial, self.train, self.val, run.seed, **fit_options)
         pred, metrics = self.score_val(fit.y_pred)
         mape = _group_mape(metrics, "overall")
         if abs(mape - run.mape) > self.xcfg.REFIT_MAPE_TOL:
@@ -566,3 +569,41 @@ def run_final(runner: Runner, explain: Callable) -> tuple[list[Run], str, pd.Dat
             commit,
         )
     return runs, reason, importance
+
+
+# ---------------------------------------------------------------- Learning curve
+def run_curve(runner: Runner) -> pd.DataFrame:
+    """Train lại cấu hình đã chốt với mọi seed, lưu MAE của train và val ở mỗi vòng.
+
+    Chỉ ghi file khi mọi seed khớp best_iteration và MAPE đã ghi. Không thêm dòng kết quả,
+    không lưu dự báo, không sửa FINAL_MODELS, không dùng test.
+    """
+    xcfg = runner.xcfg
+    locked = runner.cfg.FINAL_MODELS.get(xcfg.MODEL)
+    final_configs = [row["config"] for row in runner.rows("final")]
+    if locked is None or final_configs != [trial_key(locked)]:
+        raise StepError("FINAL_MODELS chưa có cấu hình của A, hoặc khác dòng final trong xgb_runs.csv.")
+    metric = xcfg.EVAL_METRICS[locked["loss"]]
+    if (locked["target"], metric) != (xcfg.TARGET_Y, "mae"):
+        raise StepError("Learning curve chỉ hỗ trợ target y (MW) và loss có metric mae.")
+
+    seeds = runner.cfg.FINAL_SEEDS if is_sampled(locked) else (runner.cfg.SEED,)
+    tables = []
+    for seed in seeds:
+        run = runner._find(locked, seed)
+        if run is None:
+            raise StepError(f"Cấu hình đã chốt chưa có kết quả của seed {seed}.")
+        history = {}
+        fit, _, _ = runner.refit(run, history=history)   # báo lỗi nếu MAPE không khớp
+        if fit.best_iteration != run.best_iteration:
+            raise StepError(
+                f"Train lại #{run.config_no} (seed {seed}) ra best_iteration {fit.best_iteration}, "
+                f"khác giá trị đã ghi {run.best_iteration}."
+            )
+        table = pd.DataFrame({f"{name}_mae": history[name][metric] for name in ("train", "val")})
+        tables.append(table.assign(seed=seed, iteration=table.index)[xcfg.CURVE_COLS])
+
+    curve = pd.concat(tables, ignore_index=True)
+    runner.require_commit()                        # code có thể bị sửa trong lúc train
+    _write_table(curve, Path(runner.cfg.RESULTS_DIR) / xcfg.CURVE_FILE)
+    return curve

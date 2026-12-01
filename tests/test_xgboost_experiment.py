@@ -650,6 +650,123 @@ def test_final_sampled_config_has_three_seeds(make_runner):
     assert len(read_csv(runner, "xgb_runs.csv")) == n_rows
 
 
+# ---------------------------------------------------------------- Learning curve
+LOCKED = {**ex.baseline_trial(), "loss": "reg:absoluteerror", "colsample_bytree": 0.8}
+
+
+def curve_runner(make_runner, trial=LOCKED, locked=None, seeds=(42, 43, 44)):
+    """Runner có các lần chạy và dòng final của `trial`; FINAL_MODELS giữ `locked`."""
+    runner = make_runner()
+    for seed in seeds:
+        runner.run(trial, stage="seed", change=f"seed {seed}", seed=seed)
+    runner.append("final", [{"config_no": 1, "config": ex.trial_key(trial)}], "abc123")
+    runner.cfg.FINAL_MODELS = {"xgb": trial if locked is None else locked}
+    runner.fit.calls.clear()
+    return runner
+
+
+def curve_path(runner):
+    return runner.cfg.RESULTS_DIR / xcfg.CURVE_FILE
+
+
+def test_curve_file_has_every_round_of_every_seed(make_runner):
+    runner = curve_runner(make_runner)
+    before = {path: path.read_bytes() for path in runner.cfg.RESULTS_DIR.iterdir()}
+    final_models = json.dumps(runner.cfg.FINAL_MODELS)
+    ex.run_curve(runner)
+    assert runner.fit.calls == [(LOCKED, seed) for seed in (42, 43, 44)]
+
+    saved = read_csv(runner, xcfg.CURVE_FILE)
+    assert list(saved.columns) == ["seed", "iteration", "train_mae", "val_mae"]
+    assert list(saved["seed"]) == [42] * 15 + [43] * 15 + [44] * 15
+    assert list(saved["iteration"]) == list(range(15)) * 3
+    assert list(saved["train_mae"]) == list(saved["seed"] + saved["iteration"])
+    assert (saved["val_mae"] == 2 * saved["train_mae"]).all()
+
+    # Chỉ thêm đúng một file mới, không đổi file kết quả, dự báo hay FINAL_MODELS
+    after = {path: path.read_bytes() for path in runner.cfg.RESULTS_DIR.iterdir()}
+    assert set(after) - set(before) == {curve_path(runner)}
+    assert all(after[path] == content for path, content in before.items())
+    assert not runner.cfg.PREDICTIONS_DIR.exists()
+    assert json.dumps(runner.cfg.FINAL_MODELS) == final_models
+
+
+def test_curve_uses_only_seed_42_without_sampling(make_runner):
+    trial = {**LOCKED, "colsample_bytree": 1.0}
+    runner = curve_runner(make_runner, trial, seeds=(42,))
+    assert set(ex.run_curve(runner)["seed"]) == {42}
+
+
+@pytest.mark.parametrize(
+    ("changed_fit", "message"),
+    [
+        (lambda trial, seed: toy_error(trial, seed) + (1e-4 if seed == 44 else 0), "MAPE"),
+        (None, "best_iteration"),
+    ],
+)
+def test_curve_stops_and_writes_nothing_if_any_result_differs(make_runner, changed_fit, message):
+    """Sai ở seed cuối cùng thì cũng không ghi gì, kể cả phần của các seed đã khớp."""
+    runner = curve_runner(make_runner)
+    if changed_fit:
+        runner.fit = FakeFit(changed_fit)
+    else:
+        class LateMismatch(FakeFit):
+            def __call__(self, trial, train, val, seed, history=None):
+                result = super().__call__(trial, train, val, seed, history)
+                result.best_iteration += seed == 44
+                return result
+
+        runner.fit = LateMismatch(toy_error)
+    before = {path: path.read_bytes() for path in runner.cfg.RESULTS_DIR.iterdir()}
+    with pytest.raises(ex.StepError, match=message):
+        ex.run_curve(runner)
+    assert len(runner.fit.calls) == 3
+    assert before == {path: path.read_bytes() for path in runner.cfg.RESULTS_DIR.iterdir()}
+
+
+def test_curve_needs_the_locked_final_config(make_runner):
+    runner = curve_runner(make_runner, locked={**LOCKED, "max_depth": 4})
+    with pytest.raises(ex.StepError, match="FINAL_MODELS"):     # khác dòng final
+        ex.run_curve(runner)
+    runner.cfg.FINAL_MODELS = {}
+    with pytest.raises(ex.StepError, match="FINAL_MODELS"):     # chưa chốt
+        ex.run_curve(runner)
+    assert runner.fit.calls == [] and not curve_path(runner).exists()
+
+
+def test_curve_needs_every_seed(make_runner):
+    runner = curve_runner(make_runner, seeds=(42, 43))
+    with pytest.raises(ex.StepError, match="seed 44"):
+        ex.run_curve(runner)
+    assert not curve_path(runner).exists()
+
+
+@pytest.mark.parametrize("change", [{"loss": "reg:squarederror"}, {"target": "y_over_m1"}])
+def test_curve_only_supports_mae_in_mw(make_runner, change):
+    runner = curve_runner(make_runner, {**LOCKED, **change})
+    with pytest.raises(ex.StepError, match="Learning curve"):
+        ex.run_curve(runner)
+    assert runner.fit.calls == []
+
+
+def test_curve_requires_committed_code_until_it_writes(make_runner, git_commit):
+    runner = curve_runner(make_runner)
+
+    class ChangeCodeWhileTraining(FakeFit):
+        def __call__(self, trial, train, val, seed, history=None):
+            if seed == 44:                                   # code bị sửa trong lần train cuối
+                git_commit["value"] = "abc123-dirty"
+            return super().__call__(trial, train, val, seed, history)
+
+    runner.fit = ChangeCodeWhileTraining(toy_error)
+    with pytest.raises(ex.StepError, match="commit"):
+        ex.run_curve(runner)
+    assert len(runner.fit.calls) == 3
+    with pytest.raises(ex.StepError, match="commit"):        # chưa commit thì không train
+        ex.run_curve(runner)
+    assert len(runner.fit.calls) == 3 and not curve_path(runner).exists()
+
+
 # ------------------------------------------------------------------- Không dùng test
 def test_pipeline_never_uses_test_split(make_runner, monkeypatch):
     test_start = np.datetime64("2020-03-02")
@@ -668,9 +785,13 @@ def test_pipeline_never_uses_test_split(make_runner, monkeypatch):
 
     monkeypatch.setattr(ex, "make_windows", windows_spy)
     monkeypatch.setattr(ex, "evaluate", evaluate_spy)
-    runner = make_runner()
+    # Chỉ loss absoluteerror giảm sai số, nên cấu hình cuối dùng được cho run_curve
+    runner = make_runner(lambda trial, seed: 4.0 if trial["loss"] == "reg:absoluteerror" else 5.0)
     run_all(runner)
     ex.make_val_report(runner)
-    ex.run_final(runner, fake_explain)
+    runs, _, _ = ex.run_final(runner, fake_explain)
+    runner.cfg.FINAL_MODELS = {"xgb": runs[0].trial}
+    ex.run_curve(runner)
+    assert curve_path(runner).exists()
     assert set(evaluated) == {"val"}
     assert not list(runner.cfg.PREDICTIONS_DIR.glob("*test*"))

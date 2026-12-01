@@ -48,8 +48,14 @@ def predict_mw(
     return restore_target(raw.reshape(-1, cfg.HORIZON), X_raw, target)
 
 
-def fit_model(trial: dict, train: Windows, val: Windows, seed: int) -> FitResult:
-    """Train trên train, early stopping theo loss của model trên val, rồi dự báo val."""
+def fit_model(
+    trial: dict, train: Windows, val: Windows, seed: int, history: dict | None = None
+) -> FitResult:
+    """Train trên train, early stopping theo loss của model trên val, rồi dự báo val.
+
+    Nếu truyền dict `history` thì ghi loss của train và val ở mỗi vòng vào đó, dạng
+    {"train": {metric: [...]}, "val": {metric: [...]}}. Kết quả train không đổi.
+    """
     target = trial["target"]
     X_train = build_features(train.X_raw, train.target_index, trial["features"])
     X_val = build_features(val.X_raw, val.target_index, trial["features"])
@@ -63,11 +69,15 @@ def fit_model(trial: dict, train: Windows, val: Windows, seed: int) -> FitResult
     start = time.perf_counter()
     dtrain = make_dmatrix(X_train, transform_target(train.y, train.X_raw, target).ravel())
     dval = make_dmatrix(X_val, transform_target(val.y, val.X_raw, target).ravel())
+    evals = [(dval, "val")]
+    if history is not None:
+        evals.insert(0, (dtrain, "train"))   # val phải đứng cuối vì xgboost dừng sớm theo phần tử cuối
     booster = xgb.train(
         params,
         dtrain,
         num_boost_round=trial["max_trees"],
-        evals=[(dval, "val")],
+        evals=evals,
+        evals_result=history,
         early_stopping_rounds=trial["early_stopping_rounds"],
         verbose_eval=False,
     )

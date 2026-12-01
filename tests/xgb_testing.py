@@ -48,18 +48,23 @@ class FakeFit:
     """Hàm train giả: dự báo val lệch đúng `error(trial, seed)` phần trăm ở mọi giờ.
 
     Vì sai số bằng nhau ở mọi giờ nên overall MAPE và special_days MAPE đều bằng số này.
+    Nếu có `history` thì ghi loss giả của 15 vòng.
     """
 
-    def __init__(self, error):
+    def __init__(self, error, best_iteration=10):
         self.error = error
+        self.best_iteration = best_iteration
         self.calls = []
 
-    def __call__(self, trial, train, val, seed):
+    def __call__(self, trial, train, val, seed, history=None):
         assert len(val.y) == N_VAL_DAYS and train.target_index.max() < val.target_index.min()
         self.calls.append((trial, seed))
+        if history is not None:
+            losses = [float(seed + i) for i in range(15)]
+            history |= {"train": {"mae": losses}, "val": {"mae": [2 * x for x in losses]}}
         return SimpleNamespace(
             y_pred=val.y * (1 + self.error(trial, seed) / 100),
-            best_iteration=10,
+            best_iteration=self.best_iteration,
             hit_cap=False,
             train_seconds=0.1,
         )

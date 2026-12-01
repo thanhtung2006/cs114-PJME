@@ -7,9 +7,10 @@ Các lệnh, theo đúng thứ tự (mục 4.5 và 5A của docs):
   observe   Tối đa 2 thay đổi trong OBSERVED_CHANGES (khai báo và commit trước)
   tune      Đổi loss, rồi tune theo danh sách khai báo trước
   final     Chọn cấu hình cuối, lưu dự báo val và feature importance
+  curve     Train lại cấu hình trong FINAL_MODELS, lưu loss của train và val ở mỗi vòng
 
 Chỉ dùng train và val, không dùng test. Phải commit code trước khi chạy. Chạy lại một lệnh
-thì dùng kết quả đã ghi; riêng report và final phải train lại vì không lưu file model.
+thì dùng kết quả đã ghi; riêng report, final và curve phải train lại vì không lưu file model.
 """
 
 import argparse
@@ -26,7 +27,7 @@ from src.pipelines.xgboost_importance import compute_importance  # noqa: E402
 from src.pipelines.xgboost_model import fit_model  # noqa: E402
 from src.preprocess import load_clean  # noqa: E402
 
-COMMANDS = ("baseline", "ablation", "report", "observe", "tune", "final")
+COMMANDS = ("baseline", "ablation", "report", "observe", "tune", "final", "curve")
 
 
 def print_final(runner: experiment.Runner) -> None:
@@ -41,6 +42,17 @@ def print_final(runner: experiment.Runner) -> None:
     print("\nImportance (chỉ để giải thích, không dùng để sửa bộ feature), trung bình các seed:")
     overall = importance[importance["level"] == "overall"]
     print(overall.groupby(["method", "unit", "name"])["value"].mean().round(4).to_string())
+
+
+def print_curve(runner: experiment.Runner) -> None:
+    """Chạy lệnh curve và in loss tại best_iteration của từng seed."""
+    curve = experiment.run_curve(runner)
+    best = {run.seed: run.best_iteration for run in runner.runs()
+            if run.trial == runner.cfg.FINAL_MODELS[runner.xcfg.MODEL]}
+    print("best_iteration và overall MAPE của mọi seed khớp số đã ghi. MAE (MW) tại best_iteration:")
+    at_best = curve[curve["iteration"] == curve["seed"].map(best)]
+    print(at_best.round(2).to_string(index=False))
+    print(f"Số vòng đã ghi của từng seed: {curve['seed'].value_counts(sort=False).to_dict()}")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -68,8 +80,10 @@ def main(argv: list[str] | None = None) -> None:
         print(f"Cấu hình đang giữ sau các thay đổi do quan sát: #{held.config_no}")
     elif command == "tune":
         experiment.run_tune(runner)
-    else:
+    elif command == "final":
         print_final(runner)
+    else:
+        print_curve(runner)
 
     print("\nCác lần chạy (mape và special là MAPE trên VAL, %; special là nhóm special_days):")
     print(experiment.runs_table(runner).round(4).to_string(index=False))
