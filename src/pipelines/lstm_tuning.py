@@ -5,17 +5,22 @@ Quy tắc (mục 4.5 của docs):
 - Mỗi cấu hình chạy seed 42. Các cấu hình đứng đầu sát nhau thì chạy 3 seed, chọn theo MAPE trung bình.
 - Cấu hình cuối có đủ seed 42, 43, 44.
 - Mỗi lần chạy (cấu hình, seed) ghi đúng 1 dòng bằng `log_result`, ghi ngay sau khi chạy xong.
-- Ngân sách 20 cấu hình khác nhau; chạy lại cùng cấu hình với seed khác không tính thêm.
+- Ngân sách của C: 36 cấu hình khác nhau; chạy lại cùng cấu hình với seed khác không tính thêm.
 
-Chạy thử nghiệm: truyền `experiment_dir` để lưu số liệu vẽ bảng và hình vào một thư mục riêng,
-không đụng đến results/ và predictions/. Thư mục có:
+Truyền `experiment_dir` để lưu thêm trọng số và số liệu vẽ hình (độc lập với results/ và predictions/):
 - runs.csv: mỗi lần chạy 1 dòng (tham số, metric trên val, số epoch, thời gian).
 - learning_curve.csv: `loss` và `val_loss` từng epoch (giá trị đã scale).
-- pred_seed<k>.csv và final.json: dự báo val và cấu hình được chọn, ghi bởi `confirm_with_seeds`.
+- models/config<NN>_seed<k>.keras: trọng số ở epoch tốt nhất của mọi lần chạy.
+Sau `confirm_with_seeds` có thêm:
+- top_configs.csv: các cấu hình đứng đầu theo MAPE val.
+- best/: cấu hình được chọn, gồm config.json, scaler.json, và cho 3 seed: model_seed<k>.keras,
+  pred_val_seed<k>.csv, learning_curve.csv, runs.csv.
 """
 
 import itertools
 import json
+import shutil
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -30,7 +35,7 @@ from src.pipelines.lstm_pipeline import (
 )
 from src.preprocess import load_clean
 
-MAX_CONFIGS = 20                       # ngân sách của model C (mục 4.5)
+MAX_CONFIGS = 36                       # ngân sách của model C (mục 4.5, ngoại lệ 03/12/2026)
 UNITS = (32, 64, 128)
 DENSE_UNITS = (0, 64)
 LOSSES = ("mae", "mse")
@@ -41,7 +46,11 @@ CLOSE_TOL = 1e-9
 MAX_CLOSE_CONFIGS = 3                  # tính cả cấu hình tốt nhất
 RUNS_FILE = "runs.csv"
 CURVE_FILE = "learning_curve.csv"
-FINAL_FILE = "final.json"
+TOP_FILE = "top_configs.csv"
+MODELS_DIR = "models"
+BEST_DIR = "best"
+TOP_N = 8
+RELOAD_TOL_MW = 0.01                   # model nạp lại phải dự báo khớp lúc train
 
 
 def make_config(**changes) -> dict:
@@ -69,12 +78,11 @@ class Tuner:
         self,
         log_results: bool,
         n_configs_before: int = 0,
-        allow_over_budget: bool = False,
         experiment_dir: Path | str | None = None,
     ):
         """`n_configs_before`: số cấu hình khác đã thử ở các phiên trước, tính vào ngân sách.
 
-        `experiment_dir`: thư mục lưu số liệu thử nghiệm. File cũ trong đó bị xóa khi tạo Tuner.
+        `experiment_dir`: thư mục lưu trọng số và số liệu. Thư mục cũ được đổi tên, không bị xóa.
         """
         if log_results:   # báo lỗi trước khi tốn thời gian train
             commit = get_git_commit(cfg)
@@ -84,7 +92,6 @@ class Tuner:
                 )
         self.log_results = log_results
         self.n_configs_before = n_configs_before
-        self.allow_over_budget = allow_over_budget
         self.hardware = hardware_name()
 
         self.clean = load_clean()
@@ -98,20 +105,23 @@ class Tuner:
 
         self.experiment_dir = None if experiment_dir is None else Path(experiment_dir)
         if self.experiment_dir is not None:
-            self._reset_experiment_dir()
+            self._prepare_experiment_dir()
 
     # ---------------------------------------------------- File thử nghiệm
-    def _reset_experiment_dir(self) -> None:
-        """Tạo thư mục và xóa số liệu của lần chạy trước, để không trộn hai phiên."""
+    def _prepare_experiment_dir(self) -> None:
+        """Tạo thư mục trống. Nếu đã có kết quả của lần trước thì đổi tên để giữ lại."""
         folder = self.experiment_dir
-        folder.mkdir(parents=True, exist_ok=True)
+        if (folder / RUNS_FILE).exists():
+            backup = folder.with_name(f"{folder.name}_{datetime.now():%Y%m%d_%H%M%S_%f}")
+            folder.rename(backup)
+            print("Kết quả của lần chạy trước được chuyển sang", backup)
+        (folder / MODELS_DIR).mkdir(parents=True, exist_ok=True)
         ignore = folder.parent / ".gitignore"
         if folder.parent.name == "experiments" and not ignore.exists():
-            ignore.write_text("*\n", encoding="utf-8")   # số liệu thử nghiệm không đưa lên git
-        for name in (RUNS_FILE, CURVE_FILE, FINAL_FILE):
-            (folder / name).unlink(missing_ok=True)
-        for path in folder.glob("pred_seed*.csv"):
-            path.unlink()
+            ignore.write_text("*\n", encoding="utf-8")   # không đưa thư mục này lên git
+
+    def _model_path(self, config_id: int, seed: int) -> Path:
+        return self.experiment_dir / MODELS_DIR / f"config{config_id:02d}_seed{seed}.keras"
 
     def _append(self, name: str, table: pd.DataFrame) -> None:
         path = self.experiment_dir / name
@@ -146,14 +156,35 @@ class Tuner:
             "val_loss": history["val_loss"],
         }))
 
-    def _write_final(self, config_id: int) -> None:
-        """Lưu cấu hình được chọn và dự báo val của nó (mỗi seed một file)."""
+    def _write_best(self, config_id: int) -> None:
+        """Gom mọi thứ của cấu hình được chọn vào best/, rồi nạp lại model để kiểm tra."""
+        import keras
+
+        best = self.experiment_dir / BEST_DIR
+        best.mkdir(exist_ok=True)
+        config = self.configs[config_id - 1]
+        (best / "config.json").write_text(
+            json.dumps({"config_no": config_id, "config": config}, indent=2), encoding="utf-8"
+        )
+        (best / "scaler.json").write_text(
+            json.dumps({"mean": float(self.scaler.mean_[0]), "scale": float(self.scaler.scale_[0])}),
+            encoding="utf-8",
+        )
+        for name in (RUNS_FILE, CURVE_FILE):
+            table = pd.read_csv(self.experiment_dir / name)
+            table[table["config_no"] == config_id].to_csv(best / name, index=False)
+
+        _, val = self._get_data(config)
         for seed in cfg.FINAL_SEEDS:
-            self.records[(config_id, seed)]["pred"].to_csv(
-                self.experiment_dir / f"pred_seed{seed}.csv", index=False
-            )
-        final = {"config_no": config_id, "config": self.configs[config_id - 1]}
-        (self.experiment_dir / FINAL_FILE).write_text(json.dumps(final, indent=2), encoding="utf-8")
+            pred = self.records[(config_id, seed)]["pred"]
+            pred.to_csv(best / f"pred_val_seed{seed}.csv", index=False)
+            target = best / f"model_seed{seed}.keras"
+            shutil.copyfile(self._model_path(config_id, seed), target)
+            again = predict_mw(keras.models.load_model(target), val, self.scaler)
+            again = to_predictions(val.target_index, again, self.clean)
+            gap = np.abs(again["y_pred"].to_numpy() - pred["y_pred"].to_numpy()).max()
+            status = "khớp" if gap <= RELOAD_TOL_MW else "KHÔNG KHỚP, cần kiểm tra"
+            print(f"Nạp lại model seed {seed}: lệch tối đa {gap:.4f} MW ({status})")
 
     # ------------------------------------------------------------- Chạy
     def _get_data(self, config: dict):
@@ -176,7 +207,7 @@ class Tuner:
         if config in self.configs:
             return self.configs.index(config) + 1
         total = self.n_configs_before + len(self.configs) + 1
-        if total > MAX_CONFIGS and not self.allow_over_budget:
+        if total > MAX_CONFIGS:
             raise RuntimeError(
                 f"Đây là cấu hình thứ {total}, vượt ngân sách {MAX_CONFIGS} (mục 4.5)."
             )
@@ -224,6 +255,7 @@ class Tuner:
         }
         self.records[(config_id, seed)] = record
         if self.experiment_dir is not None:
+            model.save(self._model_path(config_id, seed))
             self._write_run(config, record, history.history)
         print(
             f"#{config_id:02d} seed {seed} | units {config['units']:3d} | dense {config['dense_units']:2d} "
@@ -249,10 +281,6 @@ class Tuner:
         rows = [r for (_, seed), r in self.records.items() if seed == cfg.SEED]
         return pd.DataFrame(rows)[columns].sort_values("mape", kind="stable").reset_index(drop=True)
 
-    def best_configs(self, n: int) -> list[dict]:
-        """`n` cấu hình đứng đầu bảng xếp hạng."""
-        return [self.configs[i - 1] for i in self.ranking()["config_id"].head(n)]
-
     def seed_summary(self, config_ids: list[int]) -> pd.DataFrame:
         """MAPE, MAE, RMSE trung bình và độ lệch chuẩn (ddof=1) qua các seed."""
         rows = []
@@ -263,6 +291,15 @@ class Tuner:
                 row[f"{name}_mean"], row[f"{name}_std"] = runs[name].mean(), runs[name].std()
             rows.append(row)
         return pd.DataFrame(rows).sort_values("mape_mean", kind="stable").reset_index(drop=True)
+
+    def top_table(self, n: int = TOP_N) -> pd.DataFrame:
+        """`n` cấu hình đứng đầu theo MAPE val của seed 42, kèm mean ± std nếu đã chạy nhiều seed."""
+        top = self.ranking().head(n)
+        seeds = self.seed_summary([int(i) for i in top["config_id"]])
+        columns = ["config_id", "n_seeds", "mape_mean", "mape_std"]
+        table = top.merge(seeds[columns], on="config_id", how="left")
+        table.insert(0, "rank", range(1, len(table) + 1))
+        return table
 
     def confirm_with_seeds(self) -> tuple[int, pd.DataFrame]:
         """Chạy 3 seed cho cấu hình đứng đầu và các cấu hình sát nó; chọn theo MAPE trung bình.
@@ -281,7 +318,8 @@ class Tuner:
         summary = self.seed_summary(candidates)
         best_id = int(summary["config_id"].iloc[0])
         if self.experiment_dir is not None:
-            self._write_final(best_id)
+            self.top_table().to_csv(self.experiment_dir / TOP_FILE, index=False)
+            self._write_best(best_id)
         return best_id, summary
 
     def save_final_predictions(self, config_id: int) -> list:
