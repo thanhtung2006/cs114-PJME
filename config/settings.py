@@ -161,8 +161,9 @@ RESULT_COLS = [
     "train_seconds", "hardware",
 ]
 
-# Phải chốt HẾT các model này thì mới được đánh giá trên test
-TEST_GATE_MODELS = ("xgb", "xgb-raw", "lstm")
+# Phải chốt HẾT các model này thì mới được đánh giá trên test. Từ 05/12/2026 (docs bản 25) chỉ còn
+# A và C: B (xgb-raw) không đưa vào so sánh cuối. Model ngoài danh sách vẫn phải có trong FINAL_MODELS.
+TEST_GATE_MODELS = ("xgb", "lstm")
 # Cấu hình đã chốt: {tên model: dict mọi tham số đã tune, kể cả "loss", không gồm seed}.
 # Chốt model nào thì thêm model đó rồi commit. Không sửa sau khi đã xem test.
 FINAL_MODELS = {

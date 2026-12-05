@@ -110,9 +110,10 @@ def test_result_columns():
     ]
 
 
-def test_gate_requires_all_three_models():
-    assert set(cfg.TEST_GATE_MODELS) == {"xgb", "xgb-raw", "lstm"}
-    assert set(cfg.FINAL_MODELS) <= set(cfg.TEST_GATE_MODELS)
+def test_gate_requires_xgb_and_lstm():
+    """Từ 05/12/2026 (docs bản 25), B không đưa vào so sánh cuối nên không thuộc cổng test."""
+    assert set(cfg.TEST_GATE_MODELS) == {"xgb", "lstm"}
+    assert set(cfg.FINAL_MODELS) <= set(cfg.TEST_GATE_MODELS)   # B không được thêm vào FINAL_MODELS
 
 
 # ----------------------------------------------------- Đường dẫn local/Kaggle
