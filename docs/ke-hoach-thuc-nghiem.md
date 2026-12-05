@@ -542,7 +542,7 @@ Các giá trị trong phần này nằm trong `config/xgb_raw_settings.py`. File
 - `fit_model` của A được sửa nhỏ để nhận hàm tạo feature từ ngoài, mặc định vẫn là hàm của A.
 - **Bước chặn sau khi sửa:** toàn bộ test của A phải đạt. Ngoài ra, train lại đúng cấu hình `FINAL_MODELS["xgb"]` (#19) với seed 42 và so với `predictions/xgb_val_seed42.csv`. Phải cùng `best_iteration`, và `y_pred` lệch tối đa 0,01 MW ở mọi giờ. Nếu không khớp thì dừng và không commit. Đây là lần train lại một cấu hình đã ghi (giống `refit`), không thêm dòng kết quả.
 
-**Ghi kết quả.** Chỉ chạy bằng `entrypoint/run_xgboost_raw.py`, sau khi code đã được duyệt và commit. Không chạy cấu hình trong notebook. Script có 3 lệnh: `baseline` (#1), `tune` (#2–16) và `final`.
+**Ghi kết quả.** Chỉ chạy bằng `entrypoint/run_xgboost_raw.py`, sau khi code đã được duyệt và commit. Không chạy cấu hình trong notebook. Script có 4 lệnh: `list`, `baseline` (#1), `tune` (#2–16) và `final`. Lệnh `list` chỉ in 16 cấu hình đã khai báo (số thứ tự, loss, bộ tham số, có lấy mẫu hay không, số seed nếu được chọn), không đọc dữ liệu, không train và không ghi file.
 - Mỗi lần chạy ghi vào `results/xgb-raw.csv` (`log_result`) và `results/xgb-raw_runs.csv` (cùng các cột với `xgb_runs.csv`). Chỉ thêm dòng.
 - Chạy lại do lỗi code thì theo cơ chế `RUN_VERSION` ở mục 5A.
 - Chỉ lưu dự báo val của cấu hình cuối: `predictions/xgb-raw_val_seed<k>.csv`. Chưa tạo dự báo test. Khi đã mở test thì dự báo test theo cách của A (mục 5A).

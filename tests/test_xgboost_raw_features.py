@@ -200,7 +200,7 @@ def test_changing_last_hour_before_d_changes_only_that_column(clean):
 
 
 def test_functions_do_not_receive_targets_or_clean_data():
-    for function in (rf.build_raw_features, rf.past_holidays):
+    for function in (rf.build_raw_features, rf.past_holidays, rf.make_raw_features):
         assert not {"y", "clean"} & set(inspect.signature(function).parameters)
 
 
@@ -224,3 +224,25 @@ def test_rejects_bad_inputs(windows):
     shifted = (pd.DatetimeIndex(windows.target_index.ravel()) + HOUR).to_numpy().reshape(-1, 24)
     with pytest.raises(ValueError, match="00:00"):
         rf.build_raw_features(windows.X_raw, shifted)
+
+
+# ---------------------------------------------------------- Hàm truyền cho fit_model
+def test_make_raw_features_follows_trial(windows, features):
+    trial = {"features": rcfg.FEATURE_SET, "cal_cols": list(rcfg.CAL_COLS), "target": "y"}
+    table = rf.make_raw_features(windows.X_raw, windows.target_index, trial)
+    pd.testing.assert_frame_equal(table, features)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"features": "xgb-raw-v2"},
+        {"features": list(rcfg.FEATURES)},
+        {"cal_cols": ["hour", "dayofweek", "month", "dayofyear", "is_weekend", "is_holiday"]},
+        {"cal_cols": list(reversed(rcfg.CAL_COLS))},
+    ],
+)
+def test_make_raw_features_rejects_other_column_sets(windows, change):
+    trial = {"features": rcfg.FEATURE_SET, "cal_cols": list(rcfg.CAL_COLS), "target": "y", **change}
+    with pytest.raises(ValueError, match="xgb-raw-v1"):
+        rf.make_raw_features(windows.X_raw, windows.target_index, trial)

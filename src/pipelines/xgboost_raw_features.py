@@ -61,3 +61,19 @@ def build_raw_features(X_raw: np.ndarray, target_index: np.ndarray, rcfg=rcfg) -
     if list(table.columns) != list(rcfg.FEATURES):
         raise ValueError("Thứ tự cột khác FEATURES trong config.")
     return table
+
+
+def make_raw_features(
+    X_raw: np.ndarray, target_index: np.ndarray, trial: dict, rcfg=rcfg
+) -> pd.DataFrame:
+    """Hàm tạo feature của B để truyền cho `fit_model` (tham số `make_features`).
+
+    Cột `features` và `cal_cols` của cấu hình chỉ là tên bộ cột, nên phải khớp đúng config;
+    nếu không thì báo lỗi thay vì train với bộ cột khác bộ đã ghi.
+    """
+    if trial["features"] != rcfg.FEATURE_SET or list(trial["cal_cols"]) != list(rcfg.CAL_COLS):
+        raise ValueError(
+            f"Cấu hình cần features = {rcfg.FEATURE_SET!r} và cal_cols = {rcfg.CAL_COLS}, "
+            f"nhận được {trial['features']!r} và {trial['cal_cols']}."
+        )
+    return build_raw_features(X_raw, target_index, rcfg)
