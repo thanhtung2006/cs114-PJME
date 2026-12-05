@@ -1,4 +1,4 @@
-"""Dữ liệu giả và hàm train giả cho các test của model A. Không train trên dữ liệu thật."""
+"""Dữ liệu giả và hàm train giả cho các test của model A và B. Không train trên dữ liệu thật."""
 
 from types import SimpleNamespace
 
@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 from conftest import make_cfg
 
-from config import xgb_settings
+from config import xgb_raw_settings, xgb_settings
 
 # Val có 17/02/2020 (Ngày Washington) và 18/02/2020 (ngày sau lễ), nên có nhóm special_days
 TOY_SPLITS = {
@@ -22,6 +22,14 @@ def make_xcfg(**overrides) -> SimpleNamespace:
     values = {name: getattr(xgb_settings, name) for name in dir(xgb_settings) if name.isupper()}
     unknown = set(overrides) - set(values)
     assert not unknown, f"Key không có trong xgb_settings: {unknown}"
+    return SimpleNamespace(**(values | overrides))
+
+
+def make_rcfg(**overrides) -> SimpleNamespace:
+    """Bản sao của xgb_raw_settings (model B), có thể thay một số key như make_xcfg."""
+    values = {name: getattr(xgb_raw_settings, name) for name in dir(xgb_raw_settings) if name.isupper()}
+    unknown = set(overrides) - set(values)
+    assert not unknown, f"Key không có trong xgb_raw_settings: {unknown}"
     return SimpleNamespace(**(values | overrides))
 
 
