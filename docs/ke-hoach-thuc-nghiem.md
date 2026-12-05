@@ -251,6 +251,7 @@ Kết quả là 1 file sạch: `data/02-preprocessed/PJME_clean.csv`. Không ai 
   - **Ngoại lệ ngày 03/12/2026:** Thanh Tùng cho phép xem metric test của A. A đã chốt từ 01/12/2026 (`FINAL_MODELS["xgb"]`, #19) và không đổi sau đó. C tune ngày 03/12/2026, chọn cấu hình theo val. Đánh giá test chính thức vẫn đi qua cổng test như bình thường. Script trong `.scratch/` cũng tính metric test của seasonal naive.
 - **Loss là một cấu hình được tune trên val**, cho cả hai model. XGBoost chọn giữa `reg:squarederror` và `reg:absoluteerror`, LSTM chọn giữa MSE và MAE. Ghi rõ lựa chọn cuối.
 - **Ngân sách: 20 cấu hình cho mỗi model (A, B, C)** (chốt ngày 30/11/2026).
+  - **Ngoại lệ cho C** (ngày 03/12/2026, Thanh Tùng đồng ý): C được tối đa **36 cấu hình** (quét đủ `units` {32, 64, 128} × `dense_units` {0, 64} × loss {MAE, MSE} × `learning_rate` {2e-3, 1e-3, 5e-4}); A và B giữ 20. Vì C được thử nhiều cấu hình hơn A trên cùng tập val, **báo cáo phải nêu rõ** điều này khi so A và C.
   - **Tính cả** ablation feature (gồm cấu hình mốc), tune tham số và loss. Mỗi bộ feature, bộ cột lịch hoặc cách biến đổi target khác nhau là một cấu hình, và phải có trong cột `config`.
   - Đếm theo cấu hình, không đếm theo số lần train. Chạy lại cùng một cấu hình với seed khác thì không tính thêm.
   - Ghi dải tham số đã thử và **số cấu hình đã thử** cho A, B và C.

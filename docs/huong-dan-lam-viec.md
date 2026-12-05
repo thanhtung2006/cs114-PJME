@@ -117,7 +117,7 @@ Luôn lấy giá trị từ `config/settings.py` (`cfg`), **không gõ lại tro
 | Ngày lễ | `is_holiday = 1` nếu là ngày lễ thật **hoặc** ngày nghỉ bù | `make_calendar_features`, KH 4.3 |
 | Cột lịch cho LSTM | `hour_sin`, `hour_cos`, `dow_sin`, `dow_cos`, `doy_sin`, `doy_cos`, `is_weekend`, `is_holiday` | `cfg.LSTM_CAL_COLS`, KH 4.3 |
 | Cột ngày đặc biệt | `is_prev_holiday`, `is_after_thanksgiving`, `is_dec24`, `is_dec26_31`, `is_major_holiday`, `n_holidays_prev7`. C **được quyền** thêm vào `X_day` (xem mục 5) | `cfg.CAL_FLAG_COLS`, KH 4.3 |
-| Ngân sách | **20 cấu hình cho mỗi model** (xem mục 5) | KH 4.5 |
+| Ngân sách | **A, B: 20 cấu hình; C: 36** (xem mục 5) | KH 4.5 |
 | Lookback / horizon | 168 giờ (kết thúc lúc 23:00 ngày D−1) / 24 giờ của ngày D | `cfg.LOOKBACK`, `cfg.HORIZON`, KH 4.3 |
 | Seed | Khi tune: 42 · Cấu hình cuối của LSTM: 42, 43, 44 | `cfg.SEED`, `cfg.FINAL_SEEDS`, KH 4.5 |
 
@@ -229,7 +229,7 @@ save_predictions(pred, "lstm", "val", clean, seed=cfg.SEED)  # predictions/lstm_
   - Nếu 2–3 cấu hình tốt nhất có MAPE trên val sát nhau, chạy lại các cấu hình đó với seed 42, 43, 44, rồi chọn theo MAPE trung bình.
   - **"Sát nhau"** (áp dụng cho A và C): `overall` MAPE trên val (seed 42) cách cấu hình tốt nhất **không quá 0,05 điểm phần trăm**. Trong code, so `MAPE − MAPE_tốt_nhất ≤ 0,05 + 1e-9`. Lấy tối đa 3 cấu hình, tính cả cấu hình tốt nhất. Nếu chỉ có cấu hình tốt nhất thì chọn luôn cấu hình đó, không cần chạy thêm seed để chọn (KH 4.5).
   - Cấu hình cuối chạy đủ seed 42, 43, 44, báo cáo mean ± std.
-- **Ngân sách: 20 cấu hình** (A, B và C mỗi model 20), tính cả việc thử các bộ cột lịch, tune tham số và loss.
+- **Ngân sách: C được 36 cấu hình** (từ 03/12/2026; A và B 20), tính cả việc thử các bộ cột lịch, tune tham số và loss.
   - Đếm theo cấu hình, không đếm theo số lần train. Chạy lại cùng cấu hình với seed khác thì không tính thêm.
   - Ghi dải tham số và **số cấu hình** đã thử (`n_configs` của `log_result`). Bộ cột lịch cũng phải có trong `config`.
 - **Luật số cấu hình mới (05/12/2026, KH bản 24, thay mức tối đa 20 ở trên, áp dụng cho A, B và C; với C áp dụng hồi tố cho 36 cấu hình đã chạy ngày 03/12/2026):** không còn mức tối đa chung. Trước khi chạy, khai báo trong KH không gian tìm kiếm, thứ tự chạy và số cấu hình dự kiến. Muốn chạy thêm thì sửa khai báo trước. **Mọi lần chạy trên val, kể cả chạy thử, đều phải ghi bằng `log_result`.** Báo cáo nêu số cấu hình của A, B, C (KH 4.5).
