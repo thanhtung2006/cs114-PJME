@@ -681,13 +681,13 @@ PJME/
     - Các giới hạn của ablation (mục 4.5) và của feature importance (mục 5A).
   - **Khi so A và C** (thêm ngày 05/12/2026; từ bản 25 báo cáo chỉ so A và C, không nhắc B, xem mục 5B), nêu các ý sau:
     - **A–C khác nhau ở cả đầu vào lẫn loại model.** A có feature tự thiết kế, 6 cột ngày đặc biệt và `month`; C dùng tải thô và cột lịch dạng sin/cos. Không có B nên chênh lệch A–C không tách được phần do feature và phần do loại model.
-    - **Số cấu hình không đều giữa các model** (A 20 theo luật cũ, C 36 theo nhánh `lstm`, chờ đối chiếu khi gộp `lstm`), và cả hai cùng chọn trên một tập val. Model được thử nhiều cấu hình hơn thì MAPE trên val dễ lạc quan hơn (mục 4.5).
+    - **Số cấu hình không đều giữa các model** (A 20 theo luật cũ, C 36, đã đối chiếu với `results/lstm.csv` sau khi gộp `lstm`), và cả hai cùng chọn trên một tập val. Model được thử nhiều cấu hình hơn thì MAPE trên val dễ lạc quan hơn (mục 4.5).
     - **Dòng thời gian của luật số cấu hình** (nêu đúng thứ tự):
       - 30/11/2026: chốt mức tối đa 20 cấu hình cho mỗi model.
       - 01/12/2026: A chạy 20/20 cấu hình theo luật này.
-      - 03/12/2026: C khai báo không gian tune trong docs (commit `80f9450`, lúc đó chưa push), rồi chạy 36 cấu hình trong cùng ngày, khi mức tối đa còn là 20. Bản 23 trên nhánh `lstm` ghi đây là ngoại lệ.
+      - 03/12/2026: C khai báo không gian tune trong docs (commit `80f9450`, lúc đó chưa push), rồi chạy 36 cấu hình trong cùng ngày (theo cột `run_time` của `results/lstm.csv`: 22:49–23:22 giờ Việt Nam), khi mức tối đa còn là 20. Bản 23 ghi đây là ngoại lệ.
       - 05/12/2026: luật mới thay mức tối đa 20 bằng việc khai báo trước, áp dụng cho A, B và C, hồi tố cho 36 cấu hình của C. B khai báo 16 cấu hình trước khi chạy cấu hình đầu tiên.
-      - Các mốc của C chờ đối chiếu khi gộp `lstm`.
+      - Các mốc của C đã đối chiếu sau khi gộp `lstm` (pull request #4, bản 26).
       - Báo cáo không nhắc B (bản 25), nên khi viết dòng thời gian thì bỏ các phần về B.
     - **Số seed có thể khác nhau.** Cấu hình cuối của XGBoost không lấy mẫu chỉ có 1 seed và không có ± std, còn C luôn có 3 seed. Ghi rõ khi báo mean ± std.
     - Mọi chênh lệch giữa các model trên val chỉ là **quan sát**, không kiểm định (mục 5B).
@@ -768,7 +768,8 @@ PJME/
   - [x] Sửa nhỏ `fit_model` của A, test, và bước chặn so với `predictions/xgb_val_seed42.csv` (#19 seed 42 khớp: cùng `best_iteration`, lệch 0 MW).
   - [x] `xgboost_raw_experiment.py`, `entrypoint/run_xgboost_raw.py` và test. Code được duyệt trước khi chạy (commit `e043c0f`).
   - [x] Chạy `baseline` và `tune`: 16/16 cấu hình trên val (05/12/2026, kết quả ở commit `c60341f`). **Không chạy `final`** (quyết định 05/12/2026, bản 25).
-  - [ ] **Chờ đối chiếu khi gộp `lstm`:** so cột lịch của B với `FINAL_MODELS["lstm"]` (test `test_calendar_cols_match_final_lstm` giữ nguyên, xử lý khi có `lstm`); đối chiếu số cấu hình và dòng thời gian của C (mục 4.5 và 8); sửa các câu "ngân sách 20" mà bản 23 đã sửa trên nhánh `lstm` cho khớp luật mới.
+  - [x] Đối chiếu số cấu hình và dòng thời gian của C (mục 4.5 và 8) và sửa các câu "ngân sách 20" cho khớp luật mới, sau khi gộp `lstm` (bản 26).
+  - [ ] So cột lịch của B với `FINAL_MODELS["lstm"]` khi có cấu hình này (test `test_calendar_cols_match_final_lstm` giữ nguyên, xử lý khi có `lstm` trong `FINAL_MODELS`).
 - [x] Chốt quy tắc giờ có `imputed` khác 0: dùng đầy đủ khi train và early stopping, chỉ loại khi báo cáo metric, áp dụng cho cả hai model (mục 4.5; chốt ngày 30/11/2026).
 - [x] Chốt cách chọn cấu hình: theo `overall` MAPE trên val. Early stopping dùng loss của model trên val (mục 4.5; chốt ngày 30/11/2026).
 - [x] Chốt: thêm 7 cờ `is_holiday` của các ngày D−1 đến D−7 cho B, để B có cùng thông tin với LSTM (mục 5, phần B; chốt ngày 30/11/2026).
