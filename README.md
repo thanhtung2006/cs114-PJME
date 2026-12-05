@@ -103,7 +103,7 @@ PJME/
 
 - Đã xong bước 1: `notebooks/00_data_audit.ipynb` (bằng chứng cho từng bước tiền xử lý, đã chốt mốc Sandy).
 - Đã xong bước 2: `config`, `preprocess`, `calendar_features`, test và requirements (phiên bản tạm thời, sẽ chốt theo Kaggle).
-- Đã xong code bước 3: `make_samples`, `evaluate`, seasonal naive và test. Chưa tính metric trên test qua cổng test chính thức (ngoại lệ ngày 03/12/2026: xem metric test của A, mục 4.5 của docs).
+- Đã xong code bước 3: `make_samples`, `evaluate`, seasonal naive và test. Chưa tính metric trên test qua cổng test chính thức (ngoại lệ ngày 03/12/2026: xem metric test của A; script trong `.scratch/` cũng tính metric test của seasonal naive; mục 4.5 của docs).
 - Đã xong bước 4: `notebooks/01_eda.ipynb` và 13 hình `results/figures/01_*.png`, trong đó 6 hình được chọn cho phần Dataset của báo cáo.
 - Đã xong code bước 5: 6 cột ngày đặc biệt trong `calendar_features`, nhóm metric `special_days` trong `evaluate` và test.
 - Code của bước 1–5 đã có trên `main`. Đã bàn giao cho Hồng Bảo (01/12/2026).
