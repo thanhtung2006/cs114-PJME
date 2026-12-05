@@ -127,7 +127,7 @@ CAL_FLAG_COLS = [
     HOLIDAY_COUNT_COL,
 ]
 CAL_ALL_COLS = CAL_RAW_COLS + CAL_CYCLIC_COLS + CAL_FLAG_COLS
-XGB_CAL_COLS = list(CAL_RAW_COLS)          # model A và B: dạng thô
+XGB_CAL_COLS = list(CAL_RAW_COLS)          # model A: dạng thô (B dùng danh sách riêng trong xgb_raw_settings.py)
 LSTM_CAL_COLS = CAL_CYCLIC_COLS + ["is_weekend", "is_holiday"]
 PERIODS = {"hour": 24, "dow": 7, "doy": 365.25}
 
