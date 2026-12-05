@@ -28,7 +28,7 @@
 | Input | 168 giờ quá khứ + thông tin lịch |
 | Split | Train 2002–2015 · Val 2016 · Test 01/2017 – 08/2018 |
 | Metric | MAPE (chính), MAE, RMSE |
-| Mô hình | Seasonal naive (baseline) · A: XGBoost + feature (chốt feature bằng ablation trên val) · C: LSTM · B: XGBoost-raw (ablation, cột lịch theo C) |
+| Mô hình | Seasonal naive (baseline) · A: XGBoost + feature (chốt feature bằng ablation trên val) · C: LSTM · B: XGBoost-raw (không đưa vào so sánh cuối) |
 | Số cấu hình | Từ 05/12/2026: khai báo trước không gian tìm kiếm và số cấu hình cho từng model, ghi lại mọi lần chạy trên val. A đã dùng 20 (luật cũ), B khai báo 16 |
 
 ## Cấu trúc thư mục
@@ -85,8 +85,8 @@ PJME/
 6. Làm model, A và C có thể làm song song. Mỗi model khai báo trước không gian tìm kiếm và số cấu hình (mục 4.5 của docs):
    - **A (XGBoost, Thanh Tùng):** chốt feature bằng ablation cộng dồn và tối đa 2 thay đổi do quan sát trên val, rồi tune theo danh sách đã khai báo (mục 4.5 và 5A của docs). Chạy bằng `python entrypoint/run_xgboost.py <lệnh>`, lần lượt với các lệnh `baseline`, `ablation`, `report`, `observe`, `tune`, `final`. Sau khi chốt model, lệnh `curve` tạo dữ liệu learning curve.
    - **C (LSTM, Hồng Bảo):** được quyền dùng thêm 6 cột ngày đặc biệt.
-   - **B (XGBoost-raw, Thanh Tùng):** bắt đầu khi cột lịch của C đã cố định, vì B dùng các cột lịch theo C. Tune 16 cấu hình theo danh sách của A (mục 5B của docs). Chạy bằng `python entrypoint/run_xgboost_raw.py <lệnh>`, lần lượt với các lệnh `baseline`, `tune`, `final`.
-7. Chốt cả A, B, C, rồi mới đánh giá trên test (mục 4.5 của docs).
+   - **B (XGBoost-raw, Thanh Tùng):** bắt đầu khi cột lịch của C đã cố định, vì B dùng các cột lịch theo C. Tune 16 cấu hình theo danh sách của A (mục 5B của docs). Chạy bằng `python entrypoint/run_xgboost_raw.py <lệnh>`, lần lượt với các lệnh `baseline`, `tune`, `final`. Đã tune 16 cấu hình trên val và dừng, không chạy `final`, không đưa vào so sánh cuối (05/12/2026).
+7. Chốt A và C, rồi mới đánh giá trên test (mục 4.5 của docs).
 8. Tổng hợp kết quả từ các file `results/<model>.csv` và viết báo cáo.
 
 ## Làm việc với coding agent
@@ -103,10 +103,10 @@ PJME/
 
 - Đã xong bước 1: `notebooks/00_data_audit.ipynb` (bằng chứng cho từng bước tiền xử lý, đã chốt mốc Sandy).
 - Đã xong bước 2: `config`, `preprocess`, `calendar_features`, test và requirements (phiên bản tạm thời, sẽ chốt theo Kaggle).
-- Đã xong code bước 3: `make_samples`, `evaluate`, seasonal naive và test. Chưa tính metric trên test.
+- Đã xong code bước 3: `make_samples`, `evaluate`, seasonal naive và test. Chưa tính metric trên test qua cổng test chính thức (ngoại lệ ngày 03/12/2026: xem metric test của A, mục 4.5 của docs).
 - Đã xong bước 4: `notebooks/01_eda.ipynb` và 13 hình `results/figures/01_*.png`, trong đó 6 hình được chọn cho phần Dataset của báo cáo.
 - Đã xong code bước 5: 6 cột ngày đặc biệt trong `calendar_features`, nhóm metric `special_days` trong `evaluate` và test.
 - Code của bước 1–5 đã có trên `main`. Đã bàn giao cho Hồng Bảo (01/12/2026).
-- Đang làm model A trên nhánh `xgboost` (đặc tả ở mục 5A của docs). Đã chạy #1–20 và đã chốt model A (cấu hình #19). Đã chạy `curve`, notebook kết quả A đã xong (`notebooks/xgboost_results.ipynb`, chỉ dùng val). Test vẫn bị chặn vì chưa chốt B và C.
-- Đang làm model B trên nhánh `xgboost-raw` (từ 05/12/2026, đặc tả ở mục 5B của docs). Chưa chạy cấu hình nào.
+- Đang làm model A trên nhánh `xgboost` (đặc tả ở mục 5A của docs). Đã chạy #1–20 và đã chốt model A (cấu hình #19). Đã chạy `curve`, notebook kết quả A đã xong (`notebooks/xgboost_results.ipynb`, chỉ dùng val). Test vẫn bị chặn vì chưa chốt C.
+- Đã dừng model B trên nhánh `xgboost-raw` (đặc tả ở mục 5B của docs): đã tune 16 cấu hình trên val, không chạy `final`, không đưa vào so sánh cuối (05/12/2026).
 - Chi tiết xem mục 9 và 10 của `docs/ke-hoach-thuc-nghiem.md`.

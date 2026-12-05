@@ -1,7 +1,7 @@
 # Kế hoạch thực nghiệm và các thống nhất — Đồ án CS114: Dự báo phụ tải điện PJME
 
-> Cập nhật: 05/12/2026 (bản 24 — thay mức tối đa 20 cấu hình bằng luật khai báo trước, áp dụng cho A, B và C; với C, luật áp dụng hồi tố cho 36 cấu hình đã chạy ngày 03/12/2026 (mục 4.5); thêm dòng thời gian của luật số cấu hình cho báo cáo (mục 8); đặc tả model B (mục 5B): 180 cột thô, 16 cấu hình, cách chọn cấu hình cuối, sửa nhỏ `fit_model` của A kèm bước chặn, importance và cách so với A và C; B bắt đầu khi cột lịch của C đã cố định, không chờ chốt cấu hình cuối của C (mục 5B); luật "sát nhau" và quy tắc seed của XGBoost áp dụng cho B (mục 4.5); hạn chế cần nêu khi so A, B, C (mục 8). Bản 23 nằm trên nhánh `lstm`, chưa gộp vào `main`).
-> Trước đó: 01/12/2026 (bản 22 — cập nhật trạng thái: đã chạy `curve`, notebook kết quả A đã xong; thêm quan sát về learning curve (mục 8); viết lại cách đọc phân tích sai số và mức thay đổi tải (mục 5A và 8; cách tính và ngưỡng không đổi); ghi rõ lý do của hạn chế thời tiết; bản 21 — thêm lệnh `curve` và các quy tắc vẽ của notebook kết quả A (mục 5A); thêm phân tích sai số và mức thay đổi tải so với hôm trước (mục 5A, kết quả ở mục 8); ghi rõ chỉ Thanh Tùng sửa `FINAL_MODELS` (mục 4.5); sửa lỗi làm tròn ở mục 8 (0,573 thành 0,574); bản 20 — cập nhật trạng thái: đã chọn cấu hình cuối #19 của A và ghi vào `FINAL_MODELS`; thêm quan sát về cấu hình cuối và importance cho báo cáo (mục 8); bản 19 — cập nhật trạng thái: đã chạy #1–20 của A, chưa chọn cấu hình cuối; thêm quan sát về loss và tune cho báo cáo (mục 8); bản 18 — cập nhật trạng thái: đã chạy #1–6 của A, đang giữ #3; thêm lưu ý cho báo cáo về lý do của #6 và về `special_days` (mục 8); bản 17 — cập nhật trạng thái: đã chạy #1–5 của A; thêm lưu ý cho báo cáo về #2 và #4 (mục 8); chọn ứng viên 1 cho #6; bản 16 — viết lại quy tắc chống rò rỉ ở mục 4.3 thành nguyên tắc chung (làm rõ cách diễn đạt, không đổi nội dung đã chốt); cập nhật trạng thái: đã chạy #1 của A; bản 15 — đặc tả model A (mục 5A): định nghĩa feature, tham số cố định, danh sách tune, file phụ, cách chạy lại, feature importance; phân bổ lại 20 cấu hình của A, có tối đa 2 cấu hình cho thay đổi feature do quan sát, chọn trong danh sách 3 ứng viên cố định (mục 4.5); ngưỡng "sát nhau" cho A và C; làm rõ quy tắc lag < 24 giờ và tên file dự báo; thêm `requirements-xgb.txt`; thêm hạn chế về thời tiết và các hướng mở rộng; bản 14 — cập nhật trạng thái ở mục 9 và 10: đã gộp `calendar-flags` vào `main`, đã bàn giao cho Hồng Bảo, đang làm model A; bản 13 — đã cài đặt 6 cột ngày đặc biệt (`CAL_FLAG_COLS`, kèm lý do của `is_major_holiday`) và nhóm metric `special_days`, ngưỡng 0,05 điểm phần trăm cho các bước ablation không phải nhóm cờ; bản 12 — đổi điều kiện 2 của luật giữ nhóm cờ và thêm kế hoạch cho nhóm metric ngày đặc biệt (chưa cài đặt), ablation của A làm cộng dồn, chốt cách tính cột "hôm qua là lễ" và cột số ngày lễ, ghi rõ cột lịch của B (có `dayofyear`); bản 11 — mô tả lại notebook 01 theo hướng khám phá và thêm kết quả chính, feature của A chốt bằng ablation trên val, kế hoạch thêm 6 cột ngày đặc biệt (chưa cài đặt), ngân sách 20 cấu hình, thứ tự ablation của A và luật giữ nhóm cờ, 5A là bộ feature khởi điểm, B dùng cột lịch theo C, nhánh theo chủ đề; bản 10 — đổi thứ tự bước 3 và 4, quy tắc loại ngày tổng quát và số ngày từng tập, tên file dự báo, quy tắc ngày cao điểm, cơ chế chặn test, mỗi model một file kết quả, quy ước git; chốt quy tắc scale `y`, giờ imputed khi train, cách chọn cấu hình và 7 cờ ngày lễ của B; bản 9 — đổi quy tắc `is_holiday`, thêm cột `imputed` và định dạng file sạch, loại mẫu D = 10/12/2010, metric bỏ các giờ có `imputed` khác 0, model B dùng lịch dạng thô; bản 8 — làm rõ cách fit scaler của LSTM, sửa lý do không dùng MinMaxScaler, thêm quy tắc scale `y`; bản 7 — chốt mốc Sandy, thêm kết quả notebook 00; bản 6 — thêm phân công). Đây là **nguồn sự thật** cho mọi quyết định của nhóm. Các mục ghi **[ĐÃ CHỐT]** không được tự ý thay đổi. Muốn đổi thì nhóm thống nhất trước, cập nhật file này, rồi mới sửa code.
+> Cập nhật: 05/12/2026 (bản 25 — B không đưa vào so sánh cuối, điều kiện mở test chỉ còn `xgb` và `lstm` (mục 4.5 và 5B); ghi lại ngoại lệ xem metric test của A ngày 03/12/2026 (mục 4.5 và 10); phần so sánh trong báo cáo chỉ còn A và C (mục 8); cập nhật mục 9 và 10).
+> Trước đó: 05/12/2026 (bản 24 — thay mức tối đa 20 cấu hình bằng luật khai báo trước, áp dụng cho A, B và C; với C, luật áp dụng hồi tố cho 36 cấu hình đã chạy ngày 03/12/2026 (mục 4.5); thêm dòng thời gian của luật số cấu hình cho báo cáo (mục 8); đặc tả model B (mục 5B): 180 cột thô, 16 cấu hình, cách chọn cấu hình cuối, sửa nhỏ `fit_model` của A kèm bước chặn, importance và cách so với A và C; B bắt đầu khi cột lịch của C đã cố định, không chờ chốt cấu hình cuối của C (mục 5B); luật "sát nhau" và quy tắc seed của XGBoost áp dụng cho B (mục 4.5); hạn chế cần nêu khi so A, B, C (mục 8). Bản 23 nằm trên nhánh `lstm`, chưa gộp vào `main`); 01/12/2026 (bản 22 — cập nhật trạng thái: đã chạy `curve`, notebook kết quả A đã xong; thêm quan sát về learning curve (mục 8); viết lại cách đọc phân tích sai số và mức thay đổi tải (mục 5A và 8; cách tính và ngưỡng không đổi); ghi rõ lý do của hạn chế thời tiết; bản 21 — thêm lệnh `curve` và các quy tắc vẽ của notebook kết quả A (mục 5A); thêm phân tích sai số và mức thay đổi tải so với hôm trước (mục 5A, kết quả ở mục 8); ghi rõ chỉ Thanh Tùng sửa `FINAL_MODELS` (mục 4.5); sửa lỗi làm tròn ở mục 8 (0,573 thành 0,574); bản 20 — cập nhật trạng thái: đã chọn cấu hình cuối #19 của A và ghi vào `FINAL_MODELS`; thêm quan sát về cấu hình cuối và importance cho báo cáo (mục 8); bản 19 — cập nhật trạng thái: đã chạy #1–20 của A, chưa chọn cấu hình cuối; thêm quan sát về loss và tune cho báo cáo (mục 8); bản 18 — cập nhật trạng thái: đã chạy #1–6 của A, đang giữ #3; thêm lưu ý cho báo cáo về lý do của #6 và về `special_days` (mục 8); bản 17 — cập nhật trạng thái: đã chạy #1–5 của A; thêm lưu ý cho báo cáo về #2 và #4 (mục 8); chọn ứng viên 1 cho #6; bản 16 — viết lại quy tắc chống rò rỉ ở mục 4.3 thành nguyên tắc chung (làm rõ cách diễn đạt, không đổi nội dung đã chốt); cập nhật trạng thái: đã chạy #1 của A; bản 15 — đặc tả model A (mục 5A): định nghĩa feature, tham số cố định, danh sách tune, file phụ, cách chạy lại, feature importance; phân bổ lại 20 cấu hình của A, có tối đa 2 cấu hình cho thay đổi feature do quan sát, chọn trong danh sách 3 ứng viên cố định (mục 4.5); ngưỡng "sát nhau" cho A và C; làm rõ quy tắc lag < 24 giờ và tên file dự báo; thêm `requirements-xgb.txt`; thêm hạn chế về thời tiết và các hướng mở rộng; bản 14 — cập nhật trạng thái ở mục 9 và 10: đã gộp `calendar-flags` vào `main`, đã bàn giao cho Hồng Bảo, đang làm model A; bản 13 — đã cài đặt 6 cột ngày đặc biệt (`CAL_FLAG_COLS`, kèm lý do của `is_major_holiday`) và nhóm metric `special_days`, ngưỡng 0,05 điểm phần trăm cho các bước ablation không phải nhóm cờ; bản 12 — đổi điều kiện 2 của luật giữ nhóm cờ và thêm kế hoạch cho nhóm metric ngày đặc biệt (chưa cài đặt), ablation của A làm cộng dồn, chốt cách tính cột "hôm qua là lễ" và cột số ngày lễ, ghi rõ cột lịch của B (có `dayofyear`); bản 11 — mô tả lại notebook 01 theo hướng khám phá và thêm kết quả chính, feature của A chốt bằng ablation trên val, kế hoạch thêm 6 cột ngày đặc biệt (chưa cài đặt), ngân sách 20 cấu hình, thứ tự ablation của A và luật giữ nhóm cờ, 5A là bộ feature khởi điểm, B dùng cột lịch theo C, nhánh theo chủ đề; bản 10 — đổi thứ tự bước 3 và 4, quy tắc loại ngày tổng quát và số ngày từng tập, tên file dự báo, quy tắc ngày cao điểm, cơ chế chặn test, mỗi model một file kết quả, quy ước git; chốt quy tắc scale `y`, giờ imputed khi train, cách chọn cấu hình và 7 cờ ngày lễ của B; bản 9 — đổi quy tắc `is_holiday`, thêm cột `imputed` và định dạng file sạch, loại mẫu D = 10/12/2010, metric bỏ các giờ có `imputed` khác 0, model B dùng lịch dạng thô; bản 8 — làm rõ cách fit scaler của LSTM, sửa lý do không dùng MinMaxScaler, thêm quy tắc scale `y`; bản 7 — chốt mốc Sandy, thêm kết quả notebook 00; bản 6 — thêm phân công). Đây là **nguồn sự thật** cho mọi quyết định của nhóm. Các mục ghi **[ĐÃ CHỐT]** không được tự ý thay đổi. Muốn đổi thì nhóm thống nhất trước, cập nhật file này, rồi mới sửa code.
 
 ## 1. Bối cảnh
 
@@ -244,9 +244,11 @@ Kết quả là 1 file sạch: `data/02-preprocessed/PJME_clean.csv`. Không ai 
 - **Giờ có `imputed` khác 0** được dùng đầy đủ khi train và early stopping, chỉ bị loại khi báo cáo metric. Áp dụng cho cả hai model.
 - **Chặn test:** chỉ tính metric trên test qua `evaluate`, không tự tính bằng cách khác. `evaluate` báo lỗi trước khi tính metric trên test, trừ khi đủ hai điều kiện:
   1. Khi gọi hàm, truyền `allow_test=True` và `model`.
-  2. `FINAL_MODELS` trong config đã có cấu hình của **cả `xgb`, `xgb-raw` và `lstm`** (`TEST_GATE_MODELS`), tức là đã chốt A, B, C. `naive` không có gì để tune nên không cần chốt.
+  2. `FINAL_MODELS` trong config đã có cấu hình của **cả `xgb` và `lstm`** (`TEST_GATE_MODELS`), tức là đã chốt A và C. `naive` không có gì để tune nên không cần chốt. Model không thuộc `TEST_GATE_MODELS` (ví dụ `xgb-raw`) chỉ được tính metric trên test khi chính nó cũng có trong `FINAL_MODELS`.
 
   Chốt model nào thì ghi cấu hình vào `FINAL_MODELS` và commit, để git lưu thời điểm chốt. **Chỉ Thanh Tùng sửa `FINAL_MODELS`**; Hồng Bảo gửi cấu hình cuối của C cho Thanh Tùng để thêm vào. Không đổi cấu hình sau khi đã xem test. Cơ chế này chỉ ngăn nhầm lẫn, không ngăn được việc cố tình tự tính.
+  - **Đổi ngày 05/12/2026 (bản 25):** bỏ `xgb-raw` khỏi điều kiện 2 (trước đó cần cả `xgb`, `xgb-raw` và `lstm`). Lý do: “Thanh Tùng quyết định giới hạn so sánh cuối ở hai mô hình A và C. B đã chạy tune 16 cấu hình trên val và dừng, không chạy final.” Chi tiết ở đầu mục 5B.
+  - **Ngoại lệ ngày 03/12/2026:** Thanh Tùng cho phép xem metric test của A. A đã chốt từ 01/12/2026 (`FINAL_MODELS["xgb"]`, #19) và không đổi sau đó. C tune ngày 03/12/2026, chọn cấu hình theo val. Đánh giá test chính thức vẫn đi qua cổng test như bình thường.
 - **Loss là một cấu hình được tune trên val**, cho cả hai model. XGBoost chọn giữa `reg:squarederror` và `reg:absoluteerror`, LSTM chọn giữa MSE và MAE. Ghi rõ lựa chọn cuối.
 - **Ngân sách: 20 cấu hình cho mỗi model (A, B, C)** (chốt ngày 30/11/2026).
   - **Tính cả** ablation feature (gồm cấu hình mốc), tune tham số và loss. Mỗi bộ feature, bộ cột lịch hoặc cách biến đổi target khác nhau là một cấu hình, và phải có trong cột `config`.
@@ -472,7 +474,7 @@ Mốc 5A có **14 cột**, không gồm các feature ứng viên của #6–7. X
   - Không dùng MinMaxScaler, vì MinMaxScaler phụ thuộc vào đúng 2 giá trị cực trị nên nhạy với đỉnh hiếm (62.009 MW tháng 08/2006). StandardScaler ổn định hơn. Lựa chọn scaler không phải yếu tố quyết định kết quả (nhận định khi thiết kế, chưa kiểm chứng bằng thực nghiệm).
 - Lưu lại `X_seq`, `X_day`, `y`. B không dùng trực tiếp các mảng này, vì B dùng tải chưa scale và lịch dạng thô.
 
-### B. XGBoost-raw (làm trước khi viết phần phân tích)
+### B. XGBoost-raw (làm trước khi viết phần phân tích) — không dùng trong so sánh cuối (05/12/2026)
 
 - Input gồm 3 phần, không có feature tự thiết kế:
   1. 168 giá trị tải thô trong cửa sổ.
@@ -496,12 +498,17 @@ Mốc 5A có **14 cột**, không gồm các feature ứng viên của #6–7. X
   - **Cột lịch của C, theo Hồng Bảo báo (05/12/2026):** `seq_cols` = `hour_sin`, `hour_cos`, `dow_sin`, `dow_cos`, `is_weekend`, `is_holiday`; `day_cols` = `dow_sin`, `dow_cos`, `doy_sin`, `doy_cos`, `is_weekend`, `is_holiday`. Không có `CAL_FLAG_COLS`. Mọi cấu hình C đã thử đều dùng cùng bộ cột này.
   - **Chờ đối chiếu khi gộp `lstm`:** khi có `FINAL_MODELS["lstm"]`, test của B phải so cột lịch của B với `seq_cols` và `day_cols` trong đó. Nếu khác thì dừng B và bàn lại.
   - Danh sách cột lịch của B đặt riêng trong `config/xgb_raw_settings.py`. `XGB_CAL_COLS` chỉ còn dùng cho A.
-- Cách đọc kết quả:
+- Cách đọc kết quả (không thực hiện, vì B không đưa vào so sánh cuối từ 05/12/2026, xem đầu mục 5B):
   - A so với B cho thấy tác động của feature engineering.
   - B so với C cho thấy tác động của loại model.
   - Nếu A dùng cột lịch khác B và C (ví dụ `month` hoặc các cột ngày đặc biệt) thì chênh lệch A–B và A–C còn gồm khác biệt về đầu vào lịch. Phải nêu rõ khi phân tích. Với cột lịch hiện tại của C, A khác B ở cả feature tự thiết kế, 6 cột ngày đặc biệt và `month`, nên **A–B không đo riêng được giá trị của feature tự thiết kế** (mục 8).
 
-#### Đặc tả model B (chốt ngày 05/12/2026, trước khi chạy cấu hình đầu tiên)
+#### Đặc tả model B (chốt ngày 05/12/2026, trước khi chạy cấu hình đầu tiên) — không dùng trong so sánh cuối
+
+**Quyết định ngày 05/12/2026 (bản 25):** “Thanh Tùng quyết định giới hạn so sánh cuối ở hai mô hình A và C. B đã chạy tune 16 cấu hình trên val và dừng, không chạy final.”
+- B đã chạy đủ 16/16 cấu hình đã khai báo (#1–16, seed 42, chỉ trên val), bằng code ở commit `e043c0f`. Kết quả nằm trong `results/xgb-raw.csv` và `results/xgb-raw_runs.csv` (commit `c60341f`) và trong lịch sử git.
+- Lệnh `final` của B **không chạy**: B không có cấu hình cuối, dự báo val hay importance, và không có trong `FINAL_MODELS`. Phần importance và so sánh A–B, B–C ở cuối mục này không thực hiện.
+- B không thuộc điều kiện mở test (mục 4.5) và không được nhắc trong báo cáo cuối (mục 8). Code, test và kết quả của B giữ nguyên trong repo. Phần đặc tả dưới đây giữ nguyên làm lịch sử.
 
 Các giá trị trong phần này nằm trong `config/xgb_raw_settings.py`. File này tách khỏi `settings.py` và `xgb_settings.py`, nên không ảnh hưởng đến A và C.
 
@@ -547,12 +554,12 @@ Các giá trị trong phần này nằm trong `config/xgb_raw_settings.py`. File
 - Chạy lại do lỗi code thì theo cơ chế `RUN_VERSION` ở mục 5A.
 - Chỉ lưu dự báo val của cấu hình cuối: `predictions/xgb-raw_val_seed<k>.csv`. Chưa tạo dự báo test. Khi đã mở test thì dự báo test theo cách của A (mục 5A).
 
-**Feature importance** (lệnh `final`, **chỉ trên val, chỉ để giải thích**, không dùng để sửa feature hay cấu hình). Kết quả lưu ở `results/xgb-raw_importance.csv`. Nếu cấu hình cuối có nhiều seed thì tính cho từng seed.
+**Feature importance** (không thực hiện vì không chạy `final`, xem đầu mục 5B; lệnh `final`, **chỉ trên val, chỉ để giải thích**, không dùng để sửa feature hay cấu hình). Kết quả lưu ở `results/xgb-raw_importance.csv`. Nếu cấu hình cuối có nhiều seed thì tính cho từng seed.
 - **SHAP:** cách tính giống A (mục 5A). Báo mean |SHAP| của từng cột. Ngoài ra **gộp theo ngày D−k**: lấy tổng mean |SHAP| của 24 cột `load_d{k}_h*`. Nhóm `calendar` và `past_holidays` cũng gộp theo cách này.
 - **Permutation theo 4 nhóm:** `load_d1` (24 cột của D−1), `load_d2_d7` (144 cột của D−2 đến D−7), `calendar` (5 cột) và `past_holidays` (7 cột). Cách xáo trộn, số lần lặp và cách tính giống A.
 - **Giới hạn:** ngoài các giới hạn ở mục 5A, 168 cột tải tương quan rất mạnh nên SHAP bị chia sẻ giữa chúng. Chỉ đọc SHAP theo ngày hoặc theo nhóm, không đọc thứ hạng của từng cột.
 
-**So sánh A–B và B–C** (khai báo ngày 05/12/2026, trước khi chạy B):
+**So sánh A–B và B–C** (khai báo ngày 05/12/2026, trước khi chạy B; không thực hiện, xem đầu mục 5B):
 - Chỉ dùng val. Tính bằng `evaluate` trên các file dự báo val đã lưu, cho các nhóm `overall`, theo giờ, theo mùa, ngày lễ và ngày thường, `special_days` và ngày cao điểm.
 - Với mỗi model, tính metric cho từng seed của cấu hình cuối rồi lấy trung bình. Không lấy trung bình dự báo của các seed, vì đó là một ensemble.
 - Chỉ báo **chênh lệch theo từng nhóm**: MAPE tính bằng điểm phần trăm, MAE và RMSE tính bằng MW. Gọi là **"quan sát trên val"**. Không kiểm định thống kê và không đặt ngưỡng kết luận.
@@ -670,19 +677,18 @@ PJME/
   - **Phần hạn chế** nêu các ý sau:
     - **Dữ liệu không có cột thời tiết** (mục 2). **Không dùng dữ liệu thời tiết là lựa chọn có chủ đích**, để A và C được so sánh trên cùng thông tin. Hạn chế này không dựa vào phân tích sai số và mức thay đổi tải ở dưới. Trong các nghiên cứu, thời tiết là nhóm feature quan trọng nhất (**cần trích dẫn nguồn khi viết báo cáo**).
     - Val được dùng cho cả early stopping, ablation, thay đổi do quan sát và chọn cấu hình, nên MAPE trên val thường lạc quan hơn thực tế. Val chỉ có 26 ngày đặc biệt.
-    - Các giới hạn của ablation (mục 4.5) và của feature importance (mục 5A và 5B).
-  - **Khi so A, B và C** (thêm ngày 05/12/2026, trước khi chạy B), nêu các ý sau:
-    - **A–B khác nhau ở nhiều chỗ cùng lúc.** Đầu vào khác ở feature tự thiết kế, 6 cột ngày đặc biệt (A có, B không vì C không dùng) và `month` (A có, B không; ảnh hưởng nhỏ vì B có `dayofyear`). Cách tune cũng khác: A có ablation và thay đổi do quan sát, chỉ chạy bộ dự phòng với 1 loss; B chỉ tune tham số. Vì vậy chênh lệch A–B **không đo riêng được** giá trị của feature tự thiết kế.
-    - **Số cấu hình không đều giữa các model** (A 20 theo luật cũ, B 16, C theo nhánh `lstm`), và cả ba cùng chọn trên một tập val. Model được thử nhiều cấu hình hơn thì MAPE trên val dễ lạc quan hơn (mục 4.5).
+    - Các giới hạn của ablation (mục 4.5) và của feature importance (mục 5A).
+  - **Khi so A và C** (thêm ngày 05/12/2026; từ bản 25 báo cáo chỉ so A và C, không nhắc B, xem mục 5B), nêu các ý sau:
+    - **A–C khác nhau ở cả đầu vào lẫn loại model.** A có feature tự thiết kế, 6 cột ngày đặc biệt và `month`; C dùng tải thô và cột lịch dạng sin/cos. Không có B nên chênh lệch A–C không tách được phần do feature và phần do loại model.
+    - **Số cấu hình không đều giữa các model** (A 20 theo luật cũ, C 36 theo nhánh `lstm`, chờ đối chiếu khi gộp `lstm`), và cả hai cùng chọn trên một tập val. Model được thử nhiều cấu hình hơn thì MAPE trên val dễ lạc quan hơn (mục 4.5).
     - **Dòng thời gian của luật số cấu hình** (nêu đúng thứ tự):
       - 30/11/2026: chốt mức tối đa 20 cấu hình cho mỗi model.
       - 01/12/2026: A chạy 20/20 cấu hình theo luật này.
       - 03/12/2026: C khai báo không gian tune trong docs (commit `80f9450`, lúc đó chưa push), rồi chạy 36 cấu hình trong cùng ngày, khi mức tối đa còn là 20. Bản 23 trên nhánh `lstm` ghi đây là ngoại lệ.
       - 05/12/2026: luật mới thay mức tối đa 20 bằng việc khai báo trước, áp dụng cho A, B và C, hồi tố cho 36 cấu hình của C. B khai báo 16 cấu hình trước khi chạy cấu hình đầu tiên.
       - Các mốc của C chờ đối chiếu khi gộp `lstm`.
+      - Báo cáo không nhắc B (bản 25), nên khi viết dòng thời gian thì bỏ các phần về B.
     - **Số seed có thể khác nhau.** Cấu hình cuối của XGBoost không lấy mẫu chỉ có 1 seed và không có ± std, còn C luôn có 3 seed. Ghi rõ khi báo mean ± std.
-    - **B–C khác nhau về cấu trúc dù cùng thông tin.** Mỗi dòng của B là một giờ, còn C xuất 24 giờ cùng lúc. B phải tự học tương tác giữa giờ đích và vị trí trong cửa sổ 168 giờ. Đây là đặc điểm của cách so "đầu vào thô", không phải lỗi.
-    - **Không gian tune của B lấy lại của A**, không được chọn riêng cho 180 cột thô. Vì vậy B có thể chưa đạt mức tốt nhất của XGBoost trên đầu vào thô.
     - Mọi chênh lệch giữa các model trên val chỉ là **quan sát**, không kiểm định (mục 5B).
   - **Phần phân tích ablation và thay đổi do quan sát của A** nêu các ý sau (số liệu trên val, seed 42, lấy từ `results/xgb_runs.csv`):
     - **#2 (target `y / M(1)`) thất bại, trái với kỳ vọng từ EDA.** Notebook 01 cho thấy `y / M(1)` ổn định nhất giữa các năm, nhưng `overall` MAPE tăng từ 3,68% (#1) lên 3,83%, và `special_days` MAPE tăng từ 4,24% lên 4,67%.
@@ -754,13 +760,14 @@ PJME/
 - [ ] Chốt cấu hình cuối của C, rồi gửi cấu hình và danh sách cột lịch cho Thanh Tùng (Hồng Bảo, xem mục 5, phần C).
 - [x] Chốt ngày 05/12/2026 (bản 24): luật số cấu hình mới thay mức tối đa 20, áp dụng cho A, B và C, hồi tố cho 36 cấu hình C đã chạy ngày 03/12/2026 (mục 4.5); B bắt đầu khi cột lịch của C đã cố định (mục 5B). Thanh Tùng chốt.
 - [ ] Báo Hồng Bảo luật số cấu hình mới (bản 24) và việc B đã bắt đầu theo cột lịch Bảo báo (Thanh Tùng).
-- [ ] Làm model B theo mục 5B (Thanh Tùng, nhánh `xgboost-raw`). Trong đó:
+- [ ] Báo Hồng Bảo quyết định bản 25: B không đưa vào so sánh cuối, điều kiện mở test chỉ còn `xgb` và `lstm` (code chung `config/settings.py`); ghi lại ngoại lệ xem metric test của A ngày 03/12/2026 (Thanh Tùng).
+- [x] Làm model B theo mục 5B (Thanh Tùng, nhánh `xgboost-raw`). **Dừng sau `tune`** theo quyết định 05/12/2026 (bản 25). Trong đó:
   - [x] Chốt đặc tả B (05/12/2026, bản 24): 180 cột thô, 16 cấu hình, cách chọn cấu hình cuối, importance, cách so A–B và B–C.
-  - [ ] `config/xgb_raw_settings.py` (cột lịch riêng của B, tách khỏi `XGB_CAL_COLS`; 7 cờ lễ), module feature thô và test.
-  - [ ] Sửa nhỏ `fit_model` của A, test, và bước chặn so với `predictions/xgb_val_seed42.csv`.
-  - [ ] `xgboost_raw_experiment.py`, `entrypoint/run_xgboost_raw.py` và test. Code được duyệt trước khi chạy.
-  - [ ] Chạy `baseline`, `tune`, `final`. Mỗi bước được duyệt trước khi chạy bước sau.
-  - [ ] **Chờ đối chiếu khi gộp `lstm`:** so cột lịch của B với `FINAL_MODELS["lstm"]`; đối chiếu số cấu hình và dòng thời gian của C (mục 4.5 và 8); sửa các câu "ngân sách 20" mà bản 23 đã sửa trên nhánh `lstm` cho khớp luật mới.
+  - [x] `config/xgb_raw_settings.py` (cột lịch riêng của B, tách khỏi `XGB_CAL_COLS`; 7 cờ lễ), module feature thô và test.
+  - [x] Sửa nhỏ `fit_model` của A, test, và bước chặn so với `predictions/xgb_val_seed42.csv` (#19 seed 42 khớp: cùng `best_iteration`, lệch 0 MW).
+  - [x] `xgboost_raw_experiment.py`, `entrypoint/run_xgboost_raw.py` và test. Code được duyệt trước khi chạy (commit `e043c0f`).
+  - [x] Chạy `baseline` và `tune`: 16/16 cấu hình trên val (05/12/2026, kết quả ở commit `c60341f`). **Không chạy `final`** (quyết định 05/12/2026, bản 25).
+  - [ ] **Chờ đối chiếu khi gộp `lstm`:** so cột lịch của B với `FINAL_MODELS["lstm"]` (test `test_calendar_cols_match_final_lstm` giữ nguyên, xử lý khi có `lstm`); đối chiếu số cấu hình và dòng thời gian của C (mục 4.5 và 8); sửa các câu "ngân sách 20" mà bản 23 đã sửa trên nhánh `lstm` cho khớp luật mới.
 - [x] Chốt quy tắc giờ có `imputed` khác 0: dùng đầy đủ khi train và early stopping, chỉ loại khi báo cáo metric, áp dụng cho cả hai model (mục 4.5; chốt ngày 30/11/2026).
 - [x] Chốt cách chọn cấu hình: theo `overall` MAPE trên val. Early stopping dùng loss của model trên val (mục 4.5; chốt ngày 30/11/2026).
 - [x] Chốt: thêm 7 cờ `is_holiday` của các ngày D−1 đến D−7 cho B, để B có cùng thông tin với LSTM (mục 5, phần B; chốt ngày 30/11/2026).
@@ -777,7 +784,7 @@ PJME/
   - [x] Chạy #6 ngày 01/12/2026: `overall` MAPE trên val 3,63%, `special_days` 4,06%. **Bị bỏ** vì `overall` không giảm, nên vẫn giữ #3. Kết quả đã được duyệt.
   - [x] Chạy đổi loss và tune (#7–20) ngày 01/12/2026, đã dùng hết 20/20 cấu hình. Tốt nhất ở seed 42 là #19 (`overall` MAPE trên val 3,53%). Các cấu hình "sát nhau" cần chạy thêm seed 43, 44 là #19, #11 và #20. Kết quả đã được duyệt.
   - [x] Chạy `final` ngày 01/12/2026: thêm seed, chọn cấu hình cuối, tính importance và lưu dự báo val. Cấu hình cuối là **#19**: `overall` MAPE trên val 3,536 ± 0,007% qua 3 seed. Kết quả đã được duyệt.
-  - [x] **Đã chốt model A:** ghi #19 vào `FINAL_MODELS["xgb"]` (01/12/2026, commit riêng). Test vẫn bị chặn vì chưa chốt `xgb-raw` và `lstm`.
+  - [x] **Đã chốt model A:** ghi #19 vào `FINAL_MODELS["xgb"]` (01/12/2026, commit riêng). Lúc đó test vẫn bị chặn vì chưa chốt `xgb-raw` và `lstm` (từ bản 25 chỉ còn chờ `lstm`).
   - [x] Chạy lệnh `curve` ngày 01/12/2026 (commit `899b3e3`): `best_iteration` và `overall` MAPE của cả 3 seed khớp số đã ghi. Kết quả đã được duyệt.
   - [x] Làm `notebooks/xgboost_results.ipynb` với đủ 10 hình (quy tắc ở mục 5A). Notebook đã được duyệt ngày 01/12/2026.
   - [x] Báo Hồng Bảo: chỉ Thanh Tùng sửa `FINAL_MODELS` (mục 4.5; đã báo ngày 01/12/2026).
@@ -789,10 +796,10 @@ PJME/
 
 ## 10. Trạng thái hiện tại
 
-- Đã có dữ liệu gốc `data/01-raw/PJME_hourly.csv` (từ 30/11/2026). Đã xong bước 1 (`notebooks/00_data_audit.ipynb`), bước 2, code của bước 3, bước 4 (`notebooks/01_eda.ipynb`) và code của bước 5. Tất cả đã có trên `main`. Đã bàn giao cho Hồng Bảo (01/12/2026). **Đang làm model A trên nhánh `xgboost`** (đặc tả ở mục 5A, **đã chốt cấu hình #19, đã chạy `curve`, notebook kết quả A đã xong**). Nhánh `xgboost` đã gộp vào `main` (pull request #3). **Đang làm model B trên nhánh `xgboost-raw`** (từ 05/12/2026, đặc tả ở mục 5B, chưa chạy cấu hình nào). Các việc còn lại, gồm các việc chờ Hồng Bảo, xem mục 9.
+- Đã có dữ liệu gốc `data/01-raw/PJME_hourly.csv` (từ 30/11/2026). Đã xong bước 1 (`notebooks/00_data_audit.ipynb`), bước 2, code của bước 3, bước 4 (`notebooks/01_eda.ipynb`) và code của bước 5. Tất cả đã có trên `main`. Đã bàn giao cho Hồng Bảo (01/12/2026). **Đang làm model A trên nhánh `xgboost`** (đặc tả ở mục 5A, **đã chốt cấu hình #19, đã chạy `curve`, notebook kết quả A đã xong**). Nhánh `xgboost` đã gộp vào `main` (pull request #3). **Model B đã dừng** (nhánh `xgboost-raw`, đặc tả ở mục 5B): đã chạy `baseline` và `tune` (16/16 cấu hình trên val), không chạy `final`, không đưa vào so sánh cuối (quyết định 05/12/2026, bản 25). Các việc còn lại, gồm các việc chờ Hồng Bảo, xem mục 9.
 - Code chung đã có: `config/settings.py`, `src/preprocess.py`, `src/calendar_features.py`, `src/make_samples.py`, `src/evaluate.py`, `entrypoint/run_preprocess.py`, `entrypoint/run_baseline.py` và test trong `tests/`.
-- Đã viết code và test của model A trên nhánh `xgboost` (đã duyệt ngày 01/12/2026): `config/xgb_settings.py`, `src/pipelines/xgboost_*.py` và `entrypoint/run_xgboost.py`. Kết quả trên val nằm trong `notebooks/xgboost_results.ipynb`. Code model C đang ở nhánh `lstm`, chưa gộp vào `main` (chờ đối chiếu khi gộp `lstm`). Chưa có code model B.
-- Đã có dự báo naive cho val và test trong `predictions/`. Mới chỉ xem metric trên val, **chưa tính metric trên test**. `FINAL_MODELS` mới có `xgb` (#19), còn thiếu `xgb-raw` và `lstm` nên test vẫn bị chặn.
+- Đã viết code và test của model A trên nhánh `xgboost` (đã duyệt ngày 01/12/2026): `config/xgb_settings.py`, `src/pipelines/xgboost_*.py` và `entrypoint/run_xgboost.py`. Kết quả trên val nằm trong `notebooks/xgboost_results.ipynb`. Code model C đang ở nhánh `lstm`, chưa gộp vào `main` (chờ đối chiếu khi gộp `lstm`). Code và test của model B: `config/xgb_raw_settings.py`, `src/pipelines/xgboost_raw_*.py` và `entrypoint/run_xgboost_raw.py` (nhánh `xgboost-raw`).
+- Đã có dự báo naive cho val và test trong `predictions/`. Chưa tính metric trên test qua cổng test chính thức. **Ngoại lệ ngày 03/12/2026:** Thanh Tùng cho phép xem metric test của A. A đã chốt từ 01/12/2026 (`FINAL_MODELS["xgb"]`, #19) và không đổi sau đó. C tune ngày 03/12/2026, chọn cấu hình theo val. Đánh giá test chính thức vẫn đi qua cổng test như bình thường (mục 4.5). `FINAL_MODELS` mới có `xgb` (#19), còn thiếu `lstm` nên test vẫn bị chặn.
 - File sạch không nằm trong git. Sau khi clone, chạy `python entrypoint/run_preprocess.py` để tạo. Report in SHA-256 của file sạch để hai máy đối chiếu.
 - Notebook `LSTM_PJME_dayahead.ipynb` (chưa đưa vào repo) được viết trước khi có file này, nên **chưa khớp các mục đã chốt**:
   - Tự tiền xử lý riêng, không trừ 1 giờ.
