@@ -163,6 +163,71 @@ def test_history_is_mae_in_mw_at_every_round(data):
             assert losses[name][iteration] == pytest.approx(expected, rel=1e-5)
 
 
+# ------------------------------------------- Hàm tạo feature truyền từ ngoài (mục 5B)
+def fit_like_before(trial: dict, train, val, seed: int) -> tuple[np.ndarray, int]:
+    """Các bước train của fit_model TRƯỚC khi thêm make_features, chép lại để so sánh."""
+    import xgboost as xgb
+
+    old_non_booster = ("features", "target", "loss", "max_trees", "early_stopping_rounds")
+    target = trial["target"]
+    X_train = xm.build_features(train.X_raw, train.target_index, trial["features"])
+    X_val = xm.build_features(val.X_raw, val.target_index, trial["features"])
+    params = {key: value for key, value in trial.items() if key not in old_non_booster}
+    params |= {"objective": trial["loss"], "eval_metric": xcfg.EVAL_METRICS[trial["loss"]], "seed": seed}
+    dtrain = xm.make_dmatrix(X_train, xm.transform_target(train.y, train.X_raw, target).ravel())
+    dval = xm.make_dmatrix(X_val, xm.transform_target(val.y, val.X_raw, target).ravel())
+    booster = xgb.train(
+        params, dtrain, num_boost_round=trial["max_trees"], evals=[(dval, "val")],
+        early_stopping_rounds=trial["early_stopping_rounds"], verbose_eval=False,
+    )
+    best = int(booster.best_iteration)
+    return xm.predict_mw(booster, X_val, best, val.X_raw, target), best
+
+
+@pytest.mark.parametrize("loss", xcfg.LOSSES)
+@pytest.mark.parametrize("target", xcfg.TARGETS)
+@pytest.mark.parametrize("sampling", [{}, {"subsample": 0.7, "colsample_bytree": 0.6}])
+def test_default_feature_maker_gives_same_result_as_before(data, loss, target, sampling):
+    trial = make_trial(loss=loss, target=target, **sampling)
+    expected, best = fit_like_before(trial, *data, 42)
+    for result in (
+        xm.fit_model(trial, *data, 42),
+        xm.fit_model(trial, *data, 42, make_features=xm.make_a_features),
+    ):
+        np.testing.assert_array_equal(result.y_pred, expected)
+        assert result.best_iteration == best
+
+
+def test_custom_feature_maker_is_used(data):
+    calls = []
+    names = ["lag_24", "hour"]
+
+    def maker(X_raw, target_index, trial):
+        calls.append((X_raw, trial))
+        return xm.build_features(X_raw, target_index, names)
+
+    trial = make_trial()
+    result = xm.fit_model(trial, *data, 42, make_features=maker)
+    assert list(result.X_val.columns) == names
+    assert [X_raw is w.X_raw for (X_raw, _), w in zip(calls, data, strict=True)] == [True, True]
+    assert all(passed is trial for _, passed in calls)
+
+
+def test_booster_params_drop_non_booster_keys():
+    trial = make_trial()
+    params = xm.booster_params({**trial, "cal_cols": ["hour"]})
+    assert not set(xm.NON_BOOSTER_KEYS) & set(params)
+    assert params == xm.booster_params(trial)
+    assert set(params) == set(xcfg.BASE_PARAMS) - set(xm.NON_BOOSTER_KEYS)
+
+
+def test_unknown_trial_key_is_rejected(data):
+    with pytest.raises(ValueError, match="không phải tham số"):
+        xm.booster_params({**make_trial(), "colsample_bylevel": 0.5})
+    with pytest.raises(ValueError, match="không phải tham số"):
+        xm.fit_model({**make_trial(), "seed": 1}, *data, 42)
+
+
 # ------------------------------------------------------------------- Importance
 def test_gain_only_uses_trees_up_to_best_iteration(ratio_fit):
     table = xi.gain_importance(ratio_fit)
