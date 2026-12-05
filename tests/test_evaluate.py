@@ -17,9 +17,8 @@ from src import evaluate as ev
 from src.make_samples import get_target_days, make_windows, to_predictions
 
 HOUR = pd.Timedelta(hours=1)
-FINAL = {
+FINAL = {                                  # đủ cổng test: A và C (từ 05/12/2026, docs bản 25)
     "xgb": {"depth": 6, "loss": "mae"},
-    "xgb-raw": {"depth": 4, "loss": "mae"},
     "lstm": {"units": 64, "loss": "mae"},
 }
 RESULT_COLS = [
@@ -401,13 +400,29 @@ def test_test_is_locked_without_explicit_arguments(no_metrics, kwargs):
         ev.evaluate(pred, "test", clean, config, **kwargs)
 
 
-@pytest.mark.parametrize("missing", ["xgb", "xgb-raw", "lstm"])
+@pytest.mark.parametrize("missing", ["xgb", "lstm"])
 @pytest.mark.parametrize("model", ["naive", "xgb", "lstm"])
 def test_test_is_locked_until_all_models_are_final(no_metrics, missing, model):
     final = {name: config for name, config in FINAL.items() if name != missing}
     clean, config, pred = toy("2017-03-01", "2017-03-02", "test", FINAL_MODELS=final)
     with pytest.raises(ev.LockedTestError, match=missing):
         ev.evaluate(pred, "test", clean, config, model=model, allow_test=True)
+
+
+@pytest.mark.parametrize("model", ["naive", "xgb", "lstm"])
+def test_test_opens_with_only_xgb_and_lstm(model):
+    """B (xgb-raw) không thuộc cổng test: chốt A và C là đủ."""
+    assert "xgb-raw" not in FINAL
+    clean, config, pred = toy("2017-03-01", "2017-03-02", "test", FINAL_MODELS=FINAL)
+    metrics = ev.evaluate(pred, "test", clean, config, model=model, allow_test=True)
+    assert pick(metrics, "overall")["mape"] == 0
+
+
+def test_test_of_xgb_raw_stays_locked_without_its_own_final(no_metrics):
+    """Cổng đã mở cho A và C, nhưng B chưa có trong FINAL_MODELS nên vẫn không xem được test của B."""
+    clean, config, pred = toy("2017-03-01", "2017-03-02", "test", FINAL_MODELS=FINAL)
+    with pytest.raises(ev.LockedTestError, match="xgb-raw"):
+        ev.evaluate(pred, "test", clean, config, model="xgb-raw", allow_test=True)
 
 
 def test_real_test_is_locked_by_default(clean, no_metrics):
@@ -422,7 +437,7 @@ def test_val_is_not_locked():
     assert pick(ev.evaluate(pred, "val", clean, config), "overall")["mape"] == 0
 
 
-@pytest.mark.parametrize("model", ["naive", "xgb", "xgb-raw", "lstm"])
+@pytest.mark.parametrize("model", ["naive", "xgb", "lstm"])
 def test_unlocked_test_reports_year_2017(model):
     clean, config, pred = toy("2017-12-30", "2018-01-02", "test", FINAL_MODELS=FINAL)
     pred.loc[pred["datetime"].dt.year == 2018, "y_pred"] += 2_000

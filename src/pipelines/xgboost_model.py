@@ -4,6 +4,7 @@ Cần cài requirements-xgb.txt. `trial` là dict mô tả một cấu hình, kh
 """
 
 import time
+from collections.abc import Callable
 from typing import NamedTuple
 
 import numpy as np
@@ -15,8 +16,18 @@ from config import xgb_settings as xcfg
 from src.make_samples import Windows
 from src.pipelines.xgboost_features import build_features, restore_target, transform_target
 
-# Các key của trial không truyền thẳng vào tham số của xgboost
-NON_BOOSTER_KEYS = ("features", "target", "loss", "max_trees", "early_stopping_rounds")
+# Các key của trial không truyền thẳng vào tham số của xgboost. "cal_cols" chỉ có ở B (mục 5B).
+NON_BOOSTER_KEYS = ("features", "cal_cols", "target", "loss", "max_trees", "early_stopping_rounds")
+# Các key còn lại phải là tham số của xgboost trong BASE_PARAMS, để key lạ không bị bỏ qua âm thầm
+BOOSTER_KEYS = tuple(key for key in xcfg.BASE_PARAMS if key not in NON_BOOSTER_KEYS)
+
+# make_features(X_raw, target_index, trial) -> bảng feature; dòng 24·i + h là giờ h của ngày i
+FeatureMaker = Callable[[np.ndarray, np.ndarray, dict], pd.DataFrame]
+
+
+def make_a_features(X_raw: np.ndarray, target_index: np.ndarray, trial: dict) -> pd.DataFrame:
+    """Hàm tạo feature mặc định: feature của A, chọn theo `trial["features"]`."""
+    return build_features(X_raw, target_index, trial["features"])
 
 
 class FitResult(NamedTuple):
@@ -48,18 +59,34 @@ def predict_mw(
     return restore_target(raw.reshape(-1, cfg.HORIZON), X_raw, target)
 
 
+def booster_params(trial: dict) -> dict:
+    """Tham số truyền cho xgboost: bỏ các key không phải tham số; báo lỗi nếu có key lạ."""
+    params = {key: value for key, value in trial.items() if key not in NON_BOOSTER_KEYS}
+    unknown = sorted(set(params) - set(BOOSTER_KEYS))
+    if unknown:
+        raise ValueError(f"Trial có key không phải tham số của xgboost: {unknown}.")
+    return params
+
+
 def fit_model(
-    trial: dict, train: Windows, val: Windows, seed: int, history: dict | None = None
+    trial: dict,
+    train: Windows,
+    val: Windows,
+    seed: int,
+    history: dict | None = None,
+    *,
+    make_features: FeatureMaker = make_a_features,
 ) -> FitResult:
     """Train trên train, early stopping theo loss của model trên val, rồi dự báo val.
 
     Nếu truyền dict `history` thì ghi loss của train và val ở mỗi vòng vào đó, dạng
     {"train": {metric: [...]}, "val": {metric: [...]}}. Kết quả train không đổi.
+    `make_features` mặc định là feature của A; B truyền hàm tạo feature thô của mình.
     """
     target = trial["target"]
-    X_train = build_features(train.X_raw, train.target_index, trial["features"])
-    X_val = build_features(val.X_raw, val.target_index, trial["features"])
-    params = {key: value for key, value in trial.items() if key not in NON_BOOSTER_KEYS}
+    X_train = make_features(train.X_raw, train.target_index, trial)
+    X_val = make_features(val.X_raw, val.target_index, trial)
+    params = booster_params(trial)
     params |= {
         "objective": trial["loss"],
         "eval_metric": xcfg.EVAL_METRICS[trial["loss"]],

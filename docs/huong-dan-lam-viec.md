@@ -1,6 +1,6 @@
 # Hướng dẫn làm việc cho thành viên mới
 
-> Cập nhật: 01/12/2026, theo docs bản 22. Trước mắt dành cho **Hồng Bảo** (model C, LSTM).
+> Cập nhật: 05/12/2026, theo docs bản 25. Trước mắt dành cho **Hồng Bảo** (model C, LSTM).
 >
 > File này chỉ tóm tắt. **Nguồn sự thật là [ke-hoach-thuc-nghiem.md](ke-hoach-thuc-nghiem.md)**, trong file này gọi là **KH** (ví dụ "KH 4.2" là mục 4.2). Nếu hai file khác nhau thì làm theo KH và báo lại.
 
@@ -203,7 +203,7 @@ print(val_metrics[val_metrics["group"] == "overall"])  # chọn cấu hình theo
 # 6. Ghi kết quả
 log_result(
     "lstm", config, val_metrics, loss=config["loss"], seed=cfg.SEED,
-    n_configs=1,  # số cấu hình đã thử tính đến lúc này (ngân sách: 20)
+    n_configs=1,  # số cấu hình đã thử tính đến lúc này (khai báo trước, KH 4.5)
     train_seconds=train_seconds, hardware="Kaggle GPU",
 )
 
@@ -222,7 +222,7 @@ save_predictions(pred, "lstm", "val", clean, seed=cfg.SEED)  # predictions/lstm_
   - `n_holidays_prev7` không phải cờ 0/1 (giá trị 0–2 trong train và val). **Giữ số nguyên, không scale.**
   - **Để có các cột này:** nhánh `calendar-flags` đã được gộp vào `main` (pull request #2). Hãy gộp `main` mới nhất vào nhánh `lstm`. Nếu dùng cách A trên Kaggle thì upload phiên bản mới và cập nhật `PJME_GIT_COMMIT`.
 - **Nhóm metric ngày đặc biệt:** `evaluate` trả về thêm dòng `special_days` / `holiday_or_flag`, gồm các ngày là lễ hoặc có ít nhất 1 trong 5 cờ bật (không tính `n_holidays_prev7`). Val có 26 ngày. A dùng nhóm này trong luật giữ nhóm cờ. C vẫn chọn cấu hình theo `overall` MAPE (KH 4.4, 4.5).
-- **B dùng cột lịch theo C:** model B (XGBoost-raw) dùng các cột dạng thô tương ứng với cột lịch của cấu hình LSTM cuối (ví dụ `doy_sin/cos` → `dayofyear`), kể cả các cột ngày đặc biệt nếu C dùng. B chỉ tune sau khi C đã chốt. Khi chốt, **gửi Thanh Tùng danh sách cột lịch đã dùng** trong `X_seq` và `X_day` (KH 5B).
+- **B dùng cột lịch theo C:** model B (XGBoost-raw) dùng các cột dạng thô tương ứng với cột lịch của cấu hình LSTM cuối (ví dụ `doy_sin/cos` → `dayofyear`), kể cả các cột ngày đặc biệt nếu C dùng. B bắt đầu khi cột lịch của C đã cố định. Bảo đã báo danh sách cột lịch ngày 05/12/2026, và B dùng theo danh sách này. **Từ 05/12/2026, B không đưa vào so sánh cuối** (KH 5B), nên không cần báo thay đổi cột lịch cho B nữa.
 - **Loss:** chọn MSE hoặc MAE khi tune trên val, và ghi rõ lựa chọn cuối.
 - **Chọn cấu hình:** theo `overall` MAPE trên val. **Early stopping** dùng loss của model trên val. **Không retrain** trên train+val.
 - **Seed:** khi tune dùng seed 42.
@@ -232,6 +232,7 @@ save_predictions(pred, "lstm", "val", clean, seed=cfg.SEED)  # predictions/lstm_
 - **Ngân sách: 20 cấu hình** (A, B và C mỗi model 20), tính cả việc thử các bộ cột lịch, tune tham số và loss.
   - Đếm theo cấu hình, không đếm theo số lần train. Chạy lại cùng cấu hình với seed khác thì không tính thêm.
   - Ghi dải tham số và **số cấu hình** đã thử (`n_configs` của `log_result`). Bộ cột lịch cũng phải có trong `config`.
+- **Luật số cấu hình mới (05/12/2026, KH bản 24, thay mức tối đa 20 ở trên, áp dụng cho A, B và C; với C áp dụng hồi tố cho 36 cấu hình đã chạy ngày 03/12/2026):** không còn mức tối đa chung. Trước khi chạy, khai báo trong KH không gian tìm kiếm, thứ tự chạy và số cấu hình dự kiến. Muốn chạy thêm thì sửa khai báo trước. **Mọi lần chạy trên val, kể cả chạy thử, đều phải ghi bằng `log_result`.** Báo cáo nêu số cấu hình của A, B, C (KH 4.5).
 - **Giờ imputed:** vẫn dùng trong loss khi train và early stopping. Chỉ bị loại khi báo metric (`evaluate` tự làm).
 - **Tên file dự báo:** `predictions/lstm_<split>_seed<k>.csv`, với `<split>` là `val` hoặc `test` (KH 4.4). Dùng `save_predictions`, không tự đặt tên.
 
@@ -262,7 +263,7 @@ save_predictions(pred, "lstm", "val", clean, seed=cfg.SEED)  # predictions/lstm_
 - [ ] Mỗi lần chạy (mỗi cấu hình, mỗi seed) đã ghi 1 dòng vào `results/lstm.csv` bằng `log_result`. Không sửa dòng cũ.
 - [ ] Cột `git_commit` là commit của code đã chạy, không phải `unknown` và không có `-dirty`. Nên commit code trước khi chạy chính thức.
 - [ ] Cấu hình cuối đã chạy đủ 3 seed (42, 43, 44).
-- [ ] **Chưa xem test khi chưa chốt model.** Chỉ mở test khi `cfg.FINAL_MODELS` đã có **cả A, B và C** (`xgb`, `xgb-raw`, `lstm`). Không tự tính metric trên test bằng cách khác. Khi chốt LSTM, gửi cấu hình cuối, gồm cả danh sách cột lịch, cho Thanh Tùng để thêm vào `FINAL_MODELS`. **Không tự sửa `FINAL_MODELS`** (KH 4.5).
+- [ ] **Chưa xem test khi chưa chốt model.** Chỉ mở test khi `cfg.FINAL_MODELS` đã có **cả A và C** (`xgb`, `lstm`). Không tự tính metric trên test bằng cách khác. Khi chốt LSTM, gửi cấu hình cuối, gồm cả danh sách cột lịch, cho Thanh Tùng để thêm vào `FINAL_MODELS`. **Không tự sửa `FINAL_MODELS`** (KH 4.5).
 
 ## 8. Việc đang chờ Bảo
 
