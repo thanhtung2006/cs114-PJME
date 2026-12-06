@@ -22,6 +22,7 @@ from src.make_samples import get_target_days
 
 METRICS = ["mape", "mae", "rmse"]
 METRIC_COLS = ["group", "value", "n_days", "n_hours", *METRICS]
+TEST_METRICS_COLS = ["run_time", "git_commit", "model", "seed", *METRIC_COLS]
 
 
 class LockedTestError(RuntimeError):
@@ -370,3 +371,82 @@ def load_all_results(results_dir: Path | None = None, cfg=settings) -> pd.DataFr
             raise ValueError(f"{path.name} có dòng không phải của model {model}.")
         text += rows
     return pd.read_csv(io.StringIO(text), float_precision="round_trip")
+
+
+# ------------------------------------------------------- Chạy test chính thức
+def require_commit(cfg=settings) -> str:
+    """Trả về commit hiện tại; báo lỗi nếu code chưa commit hoặc không đọc được commit."""
+    commit = get_git_commit(cfg)
+    if commit == "unknown" or commit.endswith("-dirty"):
+        raise LockedTestError(f"Phải commit code trước khi chạy test (commit hiện tại: {commit}).")
+    return commit
+
+
+def get_test_metrics_path(model: str, cfg=settings) -> Path:
+    """Đường dẫn file metric đầy đủ trên test của một model."""
+    _check_model(model, cfg)
+    return Path(cfg.RESULTS_DIR) / cfg.TEST_METRICS_FILE.format(model=model)
+
+
+def _count_test_rows(model: str, cfg) -> int:
+    """Số dòng đã có metric test trong results/<model>.csv."""
+    path = Path(cfg.RESULTS_DIR) / f"{model}.csv"
+    if not path.exists():
+        return 0
+    text = ",".join(cfg.RESULT_COLS) + "\n" + _read_result_rows(path, cfg)
+    return int(pd.read_csv(io.StringIO(text))["test_mape"].notna().sum())
+
+
+def require_first_test_run(model: str, n_seeds: int, cfg=settings) -> str:
+    """Kiểm tra trước khi chạy test chính thức (mục 4.5, bản 27); trả về commit hiện tại.
+
+    1. Cổng test đã mở cho `model` (FINAL_MODELS có đủ các model cần thiết).
+    2. Code đã commit.
+    3. Chưa chạy test: results/<model>.csv có đúng `len(lý do chạy lại) × n_seeds` dòng có metric
+       test. Lần đầu (chưa có lý do) thì với model khác naive còn phải chưa có file dự báo test
+       và file metric test. Naive đã có file dự báo test từ trước nên chỉ kiểm tra theo results.
+    """
+    _check_test_unlocked(model, True, cfg)
+    commit = require_commit(cfg)
+    reasons = list(cfg.TEST_RERUN_REASONS.get(model, []))
+    if not all(isinstance(reason, str) and reason.strip() for reason in reasons):
+        raise ValueError(f"TEST_RERUN_REASONS[{model!r}] có lý do rỗng.")
+    done, allowed = _count_test_rows(model, cfg), len(reasons) * n_seeds
+    if done != allowed:
+        raise LockedTestError(
+            f"results/{model}.csv đã có {done} dòng kết quả test, cần đúng {allowed} để chạy lần này "
+            f"({len(reasons)} lý do chạy lại × {n_seeds} seed). Test chỉ chạy một lần; muốn chạy lại "
+            "thì sửa docs, thêm lý do vào TEST_RERUN_REASONS và commit trước (mục 4.5)."
+        )
+    if not reasons and model != "naive":
+        found = sorted(path.name for path in Path(cfg.PREDICTIONS_DIR).glob(f"{model}_test*.csv"))
+        if get_test_metrics_path(model, cfg).exists():
+            found.append(get_test_metrics_path(model, cfg).name)
+        if found:
+            raise LockedTestError(
+                f"Đã có file của lần chạy test trước: {found}. Test chỉ chạy một lần (mục 4.5)."
+            )
+    return commit
+
+
+def save_test_metrics(
+    model: str, tables: dict[int | None, pd.DataFrame], commit: str, cfg=settings
+) -> Path:
+    """Ghi bảng metric đầy đủ trên test (mỗi seed một khối) vào results/<model>_test_metrics.csv.
+
+    `tables` là {seed: bảng của `evaluate` trên test}; naive dùng seed None.
+    """
+    blocks = []
+    run_time = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    for seed, table in tables.items():
+        if not (table["group"] == "year").any():
+            raise ValueError("Bảng metric không có nhóm 'year', có thể không phải bảng của test.")
+        info = {"run_time": run_time, "git_commit": commit, "model": model, "seed": seed}
+        blocks.append(table.assign(**info)[TEST_METRICS_COLS])
+    data = pd.concat(blocks, ignore_index=True).astype({"seed": "Int64"})
+    path = get_test_metrics_path(model, cfg)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = path.with_name(path.name + ".tmp")
+    tmp_path.write_bytes(data.to_csv(index=False, lineterminator="\n").encode("utf-8"))
+    os.replace(tmp_path, path)
+    return path
