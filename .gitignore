@@ -2,6 +2,9 @@
 data/02-preprocessed/*
 !data/02-preprocessed/.gitkeep
 
+# Thư mục chạy thử và trọng số model (LSTM lưu file .keras ở đây), không commit
+experiments/
+
 # Python
 __pycache__/
 *.py[cod]
