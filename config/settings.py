@@ -193,6 +193,20 @@ FINAL_MODELS = {
         "max_trees": 10000,
         "early_stopping_rounds": 200,
     },
+    # Model C, cấu hình #14, chọn ngày 03/12/2026. Giống hệt cột config trong results/lstm.csv
+    "lstm": {
+        "units": 64,
+        "n_layers": 1,
+        "dense_units": 0,
+        "dropout": 0.1,
+        "learning_rate": 0.001,
+        "batch_size": 64,
+        "max_epochs": 200,
+        "patience": 10,
+        "loss": "mae",
+        "seq_cols": ["hour_sin", "hour_cos", "dow_sin", "dow_cos", "is_weekend", "is_holiday"],
+        "day_cols": ["dow_sin", "dow_cos", "doy_sin", "doy_cos", "is_weekend", "is_holiday"],
+    },
 }
 # Chạy lại test chính thức (docs mục 4.5, bản 27): {tên model: [lý do của lần chạy lại thứ 1, ...]}.
 # Mỗi lý do cho phép thêm đúng một lần chạy test. Sửa docs và commit trước khi thêm lý do.
