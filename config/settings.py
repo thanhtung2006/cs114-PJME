@@ -194,6 +194,11 @@ FINAL_MODELS = {
         "early_stopping_rounds": 200,
     },
 }
+# Chạy lại test chính thức (docs mục 4.5, bản 27): {tên model: [lý do của lần chạy lại thứ 1, ...]}.
+# Mỗi lý do cho phép thêm đúng một lần chạy test. Sửa docs và commit trước khi thêm lý do.
+TEST_RERUN_REASONS: dict[str, list[str]] = {}
+# Metric đầy đủ của `evaluate` trên test, ghi khi chạy test chính thức (trong RESULTS_DIR)
+TEST_METRICS_FILE = "{model}_test_metrics.csv"
 
 # ------------------------------------------------- Hằng số của notebook 00
 AUDIT_SPIKE_REVIEW_PCT = 10.0              # ngưỡng để xem lại, không phải để kết luận lỗi
