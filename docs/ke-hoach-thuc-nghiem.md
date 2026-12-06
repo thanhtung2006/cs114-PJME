@@ -498,7 +498,7 @@ Mốc 5A có **14 cột**, không gồm các feature ứng viên của #6–7. X
      - MAPE chỉ tăng rõ ở k = 1, 2, 3, 4, 7. Kết quả cho thấy tải đầu vào bị lệch, chưa chứng minh cờ giúp B dự báo tốt hơn.
 - **Bắt đầu B khi cột lịch của C đã cố định** (đổi ngày 05/12/2026; bản 23 trở về trước ghi "chỉ bắt đầu tune B sau khi đã chốt cấu hình cuối của C"). B chỉ phụ thuộc vào cột lịch của C, không phụ thuộc phần còn lại của cấu hình C.
   - **Cột lịch của C, theo Hồng Bảo báo (05/12/2026):** `seq_cols` = `hour_sin`, `hour_cos`, `dow_sin`, `dow_cos`, `is_weekend`, `is_holiday`; `day_cols` = `dow_sin`, `dow_cos`, `doy_sin`, `doy_cos`, `is_weekend`, `is_holiday`. Không có `CAL_FLAG_COLS`. Mọi cấu hình C đã thử đều dùng cùng bộ cột này.
-  - **Chờ đối chiếu khi gộp `lstm`:** khi có `FINAL_MODELS["lstm"]`, test của B phải so cột lịch của B với `seq_cols` và `day_cols` trong đó. Nếu khác thì dừng B và bàn lại.
+  - **Không áp dụng (B đã dừng, bản 25).** Quy tắc cũ: khi có `FINAL_MODELS["lstm"]`, test của B phải so cột lịch của B với `seq_cols` và `day_cols` trong đó. Nếu khác thì dừng B và bàn lại. Test `test_calendar_cols_match_final_lstm` vẫn giữ và sẽ chạy khi có `FINAL_MODELS["lstm"]`.
   - Danh sách cột lịch của B đặt riêng trong `config/xgb_raw_settings.py`. `XGB_CAL_COLS` chỉ còn dùng cho A.
 - Cách đọc kết quả (không thực hiện, vì B không đưa vào so sánh cuối từ 05/12/2026, xem đầu mục 5B):
   - A so với B cho thấy tác động của feature engineering.
@@ -566,7 +566,7 @@ Các giá trị trong phần này nằm trong `config/xgb_raw_settings.py`. File
 - Với mỗi model, tính metric cho từng seed của cấu hình cuối rồi lấy trung bình. Không lấy trung bình dự báo của các seed, vì đó là một ensemble.
 - Chỉ báo **chênh lệch theo từng nhóm**: MAPE tính bằng điểm phần trăm, MAE và RMSE tính bằng MW. Gọi là **"quan sát trên val"**. Không kiểm định thống kê và không đặt ngưỡng kết luận.
 - Báo kèm số cấu hình đã thử và số seed của cấu hình cuối của từng model. Với C, nêu rằng 36 cấu hình được chạy trước khi có luật mới và được hợp thức hóa hồi tố (mục 4.5).
-- **B–C chỉ so metric trên MW** qua `evaluate`, vì loss của C tính trên giá trị đã scale. Dự báo val của C lấy từ `predictions/lstm_val_seed<k>.csv` (chờ đối chiếu khi gộp `lstm`).
+- **B–C chỉ so metric trên MW** qua `evaluate`, vì loss của C tính trên giá trị đã scale. Dự báo val của C lấy từ `predictions/lstm_val_seed<k>.csv` (không áp dụng: B đã dừng, bản 25).
 
 ## 6. Code chung (viết trước khi bàn giao)
 
