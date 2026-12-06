@@ -44,6 +44,7 @@ Hướng dẫn cho coding agent khi làm việc trong repo này. Đọc file nà
 - **Thực nghiệm (mục 4.5):**
   - Chỉ tune trên val. Không chạm vào test trước khi chốt model.
   - **Chặn test:** chỉ tính metric trên test qua `evaluate`, không tự tính. Phải chốt cả `xgb` và `lstm` trong `FINAL_MODELS` trước (từ 05/12/2026 không còn `xgb-raw`). Chỉ Thanh Tùng sửa `FINAL_MODELS`; Hồng Bảo gửi cấu hình cuối của C cho Thanh Tùng. Agent không tự thêm cấu hình vào `FINAL_MODELS` và không truyền `allow_test=True`, trừ khi người dùng yêu cầu rõ ràng.
+  - **Chạy test chính thức (bản 27):** chỉ qua `run_xgboost.py test` (A), `run_lstm_final.py test` (C, không train lại, cần `check` đạt) và `run_baseline.py --log` (naive). `require_first_test_run` chặn chạy lần hai; muốn chạy lại phải sửa docs và thêm lý do vào `TEST_RERUN_REASONS` rồi commit. Agent không chạy các lệnh này khi người dùng chưa bảo.
   - Chọn cấu hình theo `overall` MAPE trên val. Early stopping dùng loss của model trên val. Giờ có `imputed` khác 0 vẫn dùng khi train và early stopping.
   - Ghi kết quả bằng `log_result` vào `results/<model>.csv`, chỉ thêm dòng.
   - **Ngân sách cũ (30/11/2026): 20 cấu hình cho mỗi model**, tính cả ablation feature (gồm cấu hình mốc), tune tham số và loss. Chạy lại cùng cấu hình với seed khác thì không tính thêm. **Ngoại lệ (03/12/2026):** C được tối đa **36 cấu hình** (quét đủ `units` {32, 64, 128} × `dense_units` {0, 64} × loss {MAE, MSE} × `learning_rate` {2e-3, 1e-3, 5e-4}). Mức tối đa 20 đã được thay bằng luật số cấu hình mới ở dưới (bản 24): A dùng 20/20 theo luật cũ, 36 cấu hình của C được hợp thức hóa hồi tố, B dừng sau 16 cấu hình khai báo trước và không đưa vào so sánh cuối (bản 25).
@@ -72,6 +73,7 @@ src/pipelines/          # Pipeline train/predict của từng model
 tests/                  # Kiểm tra cho code chung và pipeline
 predictions/            # <model>_<split>[_seed<k>].csv, cột: datetime, y_true, y_pred
 results/<model>.csv     # Mỗi lần chạy thêm 1 dòng (các cột xem mục 4.5)
+results/<model>_test_metrics.csv  # Metric đầy đủ trên test của A, C, naive (ghi khi chạy test chính thức)
 results/xgb_*.csv       # File phụ của A: xgb_runs, xgb_val_errors, xgb_importance, xgb_learning_curve (mục 5A)
 results/xgb-raw_*.csv   # File phụ của B: xgb-raw_runs, xgb-raw_importance (mục 5B)
 results/figures/        # Biểu đồ cho báo cáo
