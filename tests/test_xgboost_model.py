@@ -378,5 +378,10 @@ def test_script_runs_the_requested_step(tmp_path, monkeypatch, capsys):
     assert called == [runner] and "0/20" in capsys.readouterr().out
     run_xgboost.main(["curve"])
     assert called == [runner, "curve"]
+    # Lệnh test (bản 27) chỉ gọi print_test, không in bảng các lần chạy trên val
+    monkeypatch.setattr(run_xgboost, "print_test", lambda r: called.append("test"))
+    capsys.readouterr()
+    run_xgboost.main(["test"])
+    assert called == [runner, "curve", "test"] and "Chưa dùng test" not in capsys.readouterr().out
     with pytest.raises(SystemExit):
-        run_xgboost.main(["test"])                       # không có lệnh nào dùng test
+        run_xgboost.main(["predict"])

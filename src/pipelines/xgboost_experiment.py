@@ -126,6 +126,11 @@ def decide(
     return KEEP if keep else DROP
 
 
+def hardware_name(trial: dict) -> str:
+    """Mô tả phần cứng ghi vào cột hardware: CPU và số luồng của xgboost."""
+    return f"CPU {platform.processor()}, {trial['nthread']} luồng"
+
+
 def is_sampled(trial: dict) -> bool:
     """True nếu cấu hình có lấy mẫu, tức là kết quả phụ thuộc vào seed."""
     return trial["subsample"] < 1 or trial["colsample_bytree"] < 1
@@ -315,7 +320,7 @@ class Runner:
             seed=seed,
             n_configs=len(tried),
             train_seconds=fit.train_seconds,
-            hardware=f"CPU {platform.processor()}, {trial['nthread']} luồng",
+            hardware=hardware_name(trial),
             cfg=self.cfg,
         )
         row = {

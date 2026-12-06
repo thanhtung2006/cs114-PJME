@@ -141,6 +141,7 @@ RUN_COLS = [
 ]
 VAL_ERROR_GROUPS = ("overall", "hour", "season", "special_days", "peak_days")
 REFIT_MAPE_TOL = 1e-6                      # train lại phải khớp MAPE đã ghi (điểm phần trăm)
+REFIT_PRED_TOL_MW = 0.01                   # lệnh test: dự báo val khi train lại khớp file đã lưu (MW)
 
 # ------------------------------------------------------ Feature importance
 PERMUTATION_REPEATS = 5
