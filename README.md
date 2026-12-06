@@ -40,6 +40,7 @@ PJME/
 ├── requirements.txt         # Code chung, biểu đồ, test (phiên bản tạm thời)
 ├── requirements-dev.txt     # Thêm thư viện chạy notebook trên máy local
 ├── requirements-xgb.txt     # Thêm xgboost, chỉ cần khi làm A hoặc B
+├── requirements-lstm.txt    # Thêm tensorflow, keras, scikit-learn, chỉ cần khi làm C
 ├── pytest.ini
 ├── config/                  # settings.py: cấu hình chung · xgb_settings.py: model A · xgb_raw_settings.py: model B
 ├── data/
@@ -70,6 +71,7 @@ PJME/
 2. Cài thư viện (phiên bản hiện tại là tạm thời, sẽ chốt theo Kaggle):
    - Máy local: `pip install -r requirements-dev.txt`.
    - **Chỉ ai làm A hoặc B** mới cần cài thêm: `pip install -r requirements-xgb.txt`.
+   - **Chỉ ai làm C** (hoặc chạy `entrypoint/run_lstm_final.py`) mới cần cài thêm: `pip install -r requirements-lstm.txt` (TensorFlow 2.21.0 và Keras 3.13.2, đúng phiên bản lúc train C).
    - Kaggle: chỉ dùng `requirements.txt`. Phiên bản chưa được kiểm tra trên Kaggle, nên chạy `pip install --dry-run -r requirements.txt` trước.
 3. Tạo file sạch: `python entrypoint/run_preprocess.py`. Chạy test: `python -m pytest`.
    - Tạo lại dự báo naive cho val và test: `python entrypoint/run_baseline.py` (chỉ in metric trên val).
