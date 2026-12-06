@@ -1,0 +1,2 @@
+run_time,git_commit,model,config,loss,seed,n_configs,val_mape,val_mae,val_rmse,test_mape,test_mae,test_rmse,test_mape_2017,train_seconds,hardware
+2026-12-06T05:18:28+00:00,333f749e82655f7a2d4288c711e368218004b6dc,naive,{},,,0,10.240162857691665,3323.4278638123433,4602.2117992239055,10.994541801430868,3511.966277981717,4794.644199657949,10.92795806319286,0.0,"CPU Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
