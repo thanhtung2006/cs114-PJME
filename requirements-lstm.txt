@@ -1,0 +1,8 @@
+# -*- coding: utf-8 -*-
+# Thêm TensorFlow, Keras và scikit-learn. CHỈ cần cài khi làm model C (LSTM) hoặc chạy
+# entrypoint/run_lstm_final.py; model A và B không cần.
+# TensorFlow và Keras đúng phiên bản lúc train C. Đã kiểm tra trên máy local (Python 3.13, CPU).
+-r requirements.txt
+tensorflow==2.21.0
+keras==3.13.2
+scikit-learn==1.7.2

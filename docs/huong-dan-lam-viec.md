@@ -27,6 +27,8 @@ Các lệnh dưới đây chạy trong PowerShell. Từ bước 2, chạy tại 
   Nếu Python khác 3.13 và `pip install` báo lỗi thì báo Thanh Tùng, **không tự sửa requirements**.
 
   `requirements-xgb.txt` (thêm xgboost) **chỉ cần khi làm A hoặc B**. Làm C thì không cần cài; các test cần xgboost sẽ tự được bỏ qua.
+
+  Làm C trên máy local (hoặc chạy `entrypoint/run_lstm_final.py`) thì cài thêm `requirements-lstm.txt`: TensorFlow 2.21.0 và Keras 3.13.2 (đúng phiên bản lúc train C), scikit-learn 1.7.2.
 - [ ] **Tạo file sạch** (file này không có trong git):
   ```powershell
   python entrypoint/run_preprocess.py
@@ -97,7 +99,7 @@ File sạch, `predictions/` và `results/` đều nằm trong `cfg.OUTPUT_ROOT`,
 ```
 - **KHÔNG cài đè thư viện nếu có nguy cơ làm hỏng TensorFlow.** Nếu dòng `Would install` có `numpy`, `pandas` hay gói nào TensorFlow đang dùng thì **không cài**, hãy báo Thanh Tùng.
 - **Thử với thư viện có sẵn trước.** Nếu preprocess và pytest đều đạt thì không cần cài thêm gì.
-- Không cài `requirements-dev.txt` trên Kaggle, vì có thể làm hỏng kernel. `requirements-xgb.txt` cũng không cần khi làm C.
+- Không cài `requirements-dev.txt` trên Kaggle, vì có thể làm hỏng kernel. `requirements-xgb.txt` cũng không cần khi làm C. `requirements-lstm.txt` ghi đúng phiên bản TensorFlow và Keras lúc train C trên Kaggle; trên Kaggle chỉ dùng file này để đối chiếu phiên bản, không cài đè.
 
 ```python
 !python "{REPO}/entrypoint/run_preprocess.py"
@@ -141,7 +143,7 @@ Các module trên đều nằm trong `src/`. Ví dụ một lần chạy LSTM, *
 ```python
 import numpy as np
 import pandas as pd
-from sklearn.preprocessing import StandardScaler  # chưa có trong requirements.txt
+from sklearn.preprocessing import StandardScaler  # có trong requirements-lstm.txt
 
 from config import settings as cfg
 from src.calendar_features import make_calendar_features
