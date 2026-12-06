@@ -232,6 +232,7 @@ save_predictions(pred, "lstm", "val", clean, seed=cfg.SEED)  # predictions/lstm_
   - **"Sát nhau"** (áp dụng cho A và C): `overall` MAPE trên val (seed 42) cách cấu hình tốt nhất **không quá 0,05 điểm phần trăm**. Trong code, so `MAPE − MAPE_tốt_nhất ≤ 0,05 + 1e-9`. Lấy tối đa 3 cấu hình, tính cả cấu hình tốt nhất. Nếu chỉ có cấu hình tốt nhất thì chọn luôn cấu hình đó, không cần chạy thêm seed để chọn (KH 4.5).
   - Cấu hình cuối chạy đủ seed 42, 43, 44, báo cáo mean ± std.
   - **Dự báo test của C** (KH 4.5, bản 26): dùng trọng số đã lưu của 3 seed, không train lại. Báo metric của từng seed và mean ± std qua 3 seed, không lấy trung bình dự báo của các seed.
+  - Kiểm tra trọng số đã lưu (chỉ val, không ghi file): `python entrypoint/run_lstm_final.py check`. Test chính thức (`... test`, KH 4.5 bản 27) chỉ chạy một lần, sau khi đã chốt cả A và C.
 - **Số cấu hình của C: 36** (chạy ngày 03/12/2026, khi mức tối đa còn là 20; được hợp thức hóa hồi tố theo luật mới ở dưới), tính cả việc thử các bộ cột lịch, tune tham số và loss.
   - Đếm theo cấu hình, không đếm theo số lần train. Chạy lại cùng cấu hình với seed khác thì không tính thêm.
   - Ghi dải tham số và **số cấu hình** đã thử (`n_configs` của `log_result`). Bộ cột lịch cũng phải có trong `config`.

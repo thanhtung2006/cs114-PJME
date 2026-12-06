@@ -88,7 +88,10 @@ PJME/
    - **A (XGBoost, Thanh Tùng):** chốt feature bằng ablation cộng dồn và tối đa 2 thay đổi do quan sát trên val, rồi tune theo danh sách đã khai báo (mục 4.5 và 5A của docs). Chạy bằng `python entrypoint/run_xgboost.py <lệnh>`, lần lượt với các lệnh `baseline`, `ablation`, `report`, `observe`, `tune`, `final`. Sau khi chốt model, lệnh `curve` tạo dữ liệu learning curve.
    - **C (LSTM, Hồng Bảo):** được quyền dùng thêm 6 cột ngày đặc biệt.
    - **B (XGBoost-raw, Thanh Tùng):** bắt đầu khi cột lịch của C đã cố định, vì B dùng các cột lịch theo C. Tune 16 cấu hình theo danh sách của A (mục 5B của docs). Chạy bằng `python entrypoint/run_xgboost_raw.py <lệnh>`, lần lượt với các lệnh `baseline`, `tune`, `final`. Đã tune 16 cấu hình trên val và dừng, không chạy `final`, không đưa vào so sánh cuối (05/12/2026).
-7. Chốt A và C, rồi mới đánh giá trên test (mục 4.5 của docs).
+7. Chốt A và C, rồi mới đánh giá trên test (mục 4.5 của docs). Test chính thức chỉ chạy một lần, qua đúng ba lệnh:
+   - A: `python entrypoint/run_xgboost.py test` (môi trường có `requirements-xgb.txt`).
+   - C: `python entrypoint/run_lstm_final.py test` (môi trường có `requirements-lstm.txt`; chạy `check` trước để xem trọng số có khớp không).
+   - Naive: `python entrypoint/run_baseline.py --log`.
 8. Tổng hợp kết quả từ các file `results/<model>.csv` và viết báo cáo.
 
 ## Làm việc với coding agent
