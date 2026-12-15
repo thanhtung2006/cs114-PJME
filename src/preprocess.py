@@ -98,7 +98,7 @@ def clean_data(raw: pd.DataFrame, raw_sha256: str) -> tuple[pd.DataFrame, Prepro
     """Chạy 7 bước tiền xử lý; trả về bảng sạch (cột tải và `imputed`) và report."""
     n_raw_nan = int(raw.isna().sum().sum())
     if n_raw_nan:
-        raise ValueError(f"File gốc có {n_raw_nan} giá trị NaN, docs chưa có quy tắc xử lý.")
+        raise ValueError(f"File gốc có {n_raw_nan} giá trị NaN. Kiểm tra lại dữ liệu đầu vào.")
 
     # Bước 1: sort (thời gian đã được parse trong load_raw)
     load = (

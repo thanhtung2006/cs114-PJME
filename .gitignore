@@ -24,6 +24,10 @@ kaggle.json
 # Cấu hình riêng của từng máy
 .claude/settings.local.json
 
+# Tài liệu nội bộ giữ trên máy
+/docs/
+/CLAUDE.md
+
 # Hệ điều hành
 Thumbs.db
 Desktop.ini

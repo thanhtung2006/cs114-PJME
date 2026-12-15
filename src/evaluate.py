@@ -152,7 +152,7 @@ def _check_models_final(model: str, cfg) -> None:
     if not_final:
         raise LockedTestError(
             f"Chưa được xem test: chưa chốt cấu hình của {not_final} trong FINAL_MODELS "
-            "(config/settings.py). Xem mục 4.5 của docs."
+            "(config/settings.py)."
         )
 
 
@@ -161,7 +161,7 @@ def _check_test_unlocked(model: str | None, allow_test: bool, cfg) -> None:
     if allow_test is not True or model is None:
         raise LockedTestError(
             "Chưa được xem test: phải truyền model=... và allow_test=True. "
-            "Chỉ làm việc này sau khi đã chốt hết các model (mục 4.5 của docs)."
+            "Chỉ làm việc này sau khi đã chốt hết các model."
         )
     _check_model(model, cfg)
     _check_models_final(model, cfg)
@@ -416,7 +416,7 @@ def require_first_test_run(model: str, n_seeds: int, cfg=settings) -> str:
         raise LockedTestError(
             f"results/{model}.csv đã có {done} dòng kết quả test, cần đúng {allowed} để chạy lần này "
             f"({len(reasons)} lý do chạy lại × {n_seeds} seed). Test chỉ chạy một lần; muốn chạy lại "
-            "thì sửa docs, thêm lý do vào TEST_RERUN_REASONS và commit trước (mục 4.5)."
+            "thì thêm lý do vào TEST_RERUN_REASONS trong config/settings.py và commit trước."
         )
     if not reasons and model != "naive":
         found = sorted(path.name for path in Path(cfg.PREDICTIONS_DIR).glob(f"{model}_test*.csv"))
@@ -424,7 +424,7 @@ def require_first_test_run(model: str, n_seeds: int, cfg=settings) -> str:
             found.append(get_test_metrics_path(model, cfg).name)
         if found:
             raise LockedTestError(
-                f"Đã có file của lần chạy test trước: {found}. Test chỉ chạy một lần (mục 4.5)."
+                f"Đã có file của lần chạy test trước: {found}. Test chỉ chạy một lần."
             )
     return commit
 

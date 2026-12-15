@@ -1,6 +1,5 @@
 """Cấu hình riêng của model B (XGBoost-raw), chốt trước khi chạy cấu hình đầu tiên.
 
-Đặc tả và lý do: mục 4.5 và 5B của docs/ke-hoach-thuc-nghiem.md.
 Cấu hình chung (mốc ngày, seed, cột lịch...) vẫn lấy từ config/settings.py. File này không
 ảnh hưởng đến A (config/xgb_settings.py) và C.
 """

@@ -17,7 +17,7 @@ def main() -> None:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
 
-    parser = argparse.ArgumentParser(description="Tiền xử lý dữ liệu PJME (mục 4.1 của docs).")
+    parser = argparse.ArgumentParser(description="Tiền xử lý dữ liệu PJME.")
     parser.add_argument("--raw", type=Path, default=cfg.RAW_CSV, help="file gốc")
     parser.add_argument("--out", type=Path, default=cfg.CLEAN_CSV, help="file sạch")
     args = parser.parse_args()

@@ -1,6 +1,5 @@
 """Cấu hình riêng của model A (XGBoost), chốt trước khi chạy cấu hình đầu tiên.
 
-Đặc tả và lý do: mục 4.5 và 5A của docs/ke-hoach-thuc-nghiem.md.
 Cấu hình chung (mốc ngày, seed, cột lịch...) vẫn lấy từ config/settings.py.
 """
 

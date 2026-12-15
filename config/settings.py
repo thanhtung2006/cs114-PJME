@@ -1,7 +1,6 @@
 """Cấu hình chung: đường dẫn, mốc ngày, seed, danh sách cột.
 
 Mọi mốc thời gian đều theo nhãn ĐÃ TRỪ 1 GIỜ (nhãn giờ bắt đầu), trừ khi ghi khác.
-Chi tiết và lý do: docs/ke-hoach-thuc-nghiem.md.
 """
 
 import os
@@ -208,8 +207,8 @@ FINAL_MODELS = {
         "day_cols": ["dow_sin", "dow_cos", "doy_sin", "doy_cos", "is_weekend", "is_holiday"],
     },
 }
-# Chạy lại test chính thức (docs mục 4.5, bản 27): {tên model: [lý do của lần chạy lại thứ 1, ...]}.
-# Mỗi lý do cho phép thêm đúng một lần chạy test. Sửa docs và commit trước khi thêm lý do.
+# Chạy lại test chính thức: {tên model: [lý do của lần chạy lại thứ 1, ...]}.
+# Mỗi lý do cho phép thêm đúng một lần chạy test. Commit cấu hình trước khi chạy lại.
 TEST_RERUN_REASONS: dict[str, list[str]] = {}
 # Metric đầy đủ của `evaluate` trên test, ghi khi chạy test chính thức (trong RESULTS_DIR)
 TEST_METRICS_FILE = "{model}_test_metrics.csv"
